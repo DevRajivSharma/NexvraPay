@@ -2,17 +2,6 @@
   "cleanUrls": true,
   "redirects": [
     {
-      "source": "/:path*",
-      "has": [
-        {
-          "type": "host",
-          "value": "www.nexvrapay.online"
-        }
-      ],
-      "destination": "https://nexvrapay.online/:path*",
-      "permanent": true
-    },
-    {
       "source": "/login",
       "destination": "https://app.nexvrapay.online/",
       "permanent": false
@@ -54,7 +43,7 @@
       "destination": "/robots.txt"
     },
     {
-      "source": "/((?!privacy|terms|downloads|robots\\.txt|sitemap\\.xml).*)",
+      "source": "/((?!assets/|privacy|terms|downloads|robots\\.txt|sitemap\\.xml|site\\.webmanifest|favicon\\.ico|favicon-|apple-touch-icon|icon-|og-image).*)",
       "destination": "/index.html"
     }
   ],

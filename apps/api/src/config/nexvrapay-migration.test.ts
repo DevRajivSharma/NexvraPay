@@ -51,7 +51,7 @@ describe('NexvraPay Rebranding & Domain Migration Verification', () => {
     assert.equal(RgsLedgerClient, NexvraPayClient);
   });
 
-  test('4. Root and public-website vercel.json redirect www -> canonical and auth routes -> app.nexvrapay.online/', () => {
+  test('4. Root and public-website vercel.json avoid host-based www loops and redirect auth routes -> app.nexvrapay.online/', () => {
     const rootDir = process.cwd();
     for (const rel of ['vercel.json', 'apps/public-website/vercel.json']) {
       const vercelConfigPath = path.resolve(rootDir, rel);
@@ -62,10 +62,16 @@ describe('NexvraPay Rebranding & Domain Migration Verification', () => {
       );
       const loginRedirect = vercelConfig.redirects.find((r: any) => r.source === '/login');
       const signupRedirect = vercelConfig.redirects.find((r: any) => r.source === '/signup');
+      const registerRedirect = vercelConfig.redirects.find((r: any) => r.source === '/register');
+      const spaRewrite = vercelConfig.rewrites.find((r: any) => r.destination === '/index.html');
 
-      assert.equal(wwwRedirect?.destination, 'https://nexvrapay.online/:path*', `${rel} must redirect www`);
+      assert.equal(wwwRedirect, undefined, `${rel} must not define a host-based www redirect (managed in Vercel dashboard)`);
       assert.equal(loginRedirect?.destination, 'https://app.nexvrapay.online/', `${rel} must redirect /login`);
       assert.equal(signupRedirect?.destination, 'https://app.nexvrapay.online/', `${rel} must redirect /signup`);
+      assert.equal(registerRedirect?.destination, 'https://app.nexvrapay.online/', `${rel} must redirect /register`);
+      assert.ok(spaRewrite?.source.includes('assets/'), `${rel} SPA catch-all must exclude /assets/`);
+      assert.ok(spaRewrite?.source.includes('site\\.webmanifest'), `${rel} SPA catch-all must exclude site.webmanifest`);
+      assert.ok(spaRewrite?.source.includes('favicon\\.ico'), `${rel} SPA catch-all must exclude favicon.ico`);
     }
   });
 

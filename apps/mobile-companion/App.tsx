@@ -9,7 +9,8 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Platform,
-  Linking
+  Linking,
+  Image
 } from 'react-native';
 
 interface PairedDeviceState {
@@ -236,6 +237,11 @@ export default function App() {
       <ScrollView contentContainerStyle={styles.scrollContent}>
         {/* Header */}
         <View style={styles.header}>
+          <Image
+            source={require('./assets/icon.png')}
+            style={{ width: 52, height: 52, borderRadius: 12, marginBottom: 10 }}
+            accessibilityLabel="NexvraPay Companion Logo"
+          />
           <Text style={styles.title}>NexvraPay Companion</Text>
           <Text style={styles.subtitle}>Android Payment Evidence Listener</Text>
         </View>

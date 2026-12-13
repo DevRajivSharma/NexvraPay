@@ -71,6 +71,7 @@ describe('HTTP Production Static Server Verification', () => {
   });
 
   after(async () => {
+    server.closeAllConnections?.();
     await new Promise<void>((resolve, reject) => {
       server.close((err) => (err ? reject(err) : resolve()));
     });
@@ -93,7 +94,7 @@ describe('HTTP Production Static Server Verification', () => {
     assert.ok(res.headers.get('content-type')?.includes('text/html'));
     const text = await res.text();
     assert.ok(text.includes('<!DOCTYPE html>'));
-    assert.ok(text.includes('Privacy Policy — RGS Ledger'));
+    assert.ok(text.includes('Privacy Policy — NexvraPay'));
     assert.match(text, /adhere to the.*Google API Services User Data Policy.*including the Limited Use requirements/is);
     assert.ok(text.includes('https://www.googleapis.com/auth/gmail.readonly'));
     assert.ok(text.includes('privacy@nexvrapay.online'));
@@ -105,7 +106,7 @@ describe('HTTP Production Static Server Verification', () => {
     assert.ok(res.headers.get('content-type')?.includes('text/html'));
     const text = await res.text();
     assert.ok(text.includes('<!DOCTYPE html>'));
-    assert.ok(text.includes('Terms of Service — RGS Ledger'));
+    assert.ok(text.includes('Terms of Service — NexvraPay'));
     assert.match(text, /non-custodial/i);
   });
 
@@ -114,7 +115,7 @@ describe('HTTP Production Static Server Verification', () => {
     assert.equal(res.status, 200);
     const text = await res.text();
     assert.ok(text.includes('<!DOCTYPE html>'));
-    assert.ok(text.includes('RGS Ledger'));
+    assert.ok(text.includes('NexvraPay'));
   });
 
   it('serves SPA fallback index.html with HTTP 200 for /signup and /register without unintended redirects', async () => {

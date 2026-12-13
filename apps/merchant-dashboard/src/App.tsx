@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { StatusBadge, NonCustodialDisclosureBanner } from '@nexvrapay/ui';
+import { StatusBadge, NonCustodialDisclosureBanner, BrandLogo } from '@nexvrapay/ui';
 import { PaymentStatus } from '@nexvrapay/shared-types';
 import {
   ApiResponse,
@@ -2215,7 +2215,9 @@ function MerchantDashboardApp() {
   if (isCheckingAuth) {
     return (
       <div style={{ fontFamily: 'system-ui, -apple-system, sans-serif', maxWidth: '440px', margin: '96px auto', textAlign: 'center', padding: '0 16px' }}>
-        <h1 style={{ fontSize: '26px', fontWeight: '800', color: '#111827', margin: 0 }}>NexvraPay</h1>
+        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '12px' }}>
+          <BrandLogo variant="combined" size="lg" theme="light" />
+        </div>
         <p style={{ color: '#6B7280', fontSize: '14px', marginTop: '8px' }}>Restoring merchant session...</p>
         <div style={{ marginTop: '24px', display: 'flex', justifyContent: 'center' }}>
           <div style={{ width: '28px', height: '28px', border: '3px solid #E5E7EB', borderTopColor: '#2563EB', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
@@ -2231,7 +2233,9 @@ function MerchantDashboardApp() {
       <div style={{ fontFamily: 'system-ui, -apple-system, sans-serif', maxWidth: '440px', margin: '48px auto', padding: '0 16px' }}>
         <style>{`@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }`}</style>
         <div style={{ textAlign: 'center', marginBottom: '24px' }}>
-          <h1 style={{ fontSize: '26px', fontWeight: '800', color: '#111827', margin: 0 }}>NexvraPay</h1>
+          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '8px' }}>
+            <BrandLogo variant="combined" size="lg" theme="light" />
+          </div>
           <p style={{ color: '#4B5563', fontSize: '14px', marginTop: '4px' }}>Merchant Portal & UPI Payment Engine</p>
         </div>
 
@@ -2367,9 +2371,9 @@ function MerchantDashboardApp() {
       {/* Top Navbar */}
       <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #E5E7EB', paddingBottom: '16px', marginBottom: '16px' }}>
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <h1 style={{ fontSize: '22px', fontWeight: '800', margin: 0 }}>NexvraPay</h1>
-            <span style={{ fontSize: '11px', background: '#DBEAFE', color: '#1E40AF', padding: '2px 8px', borderRadius: '12px', fontWeight: 700 }}>PHASE 1 ENGINE</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <BrandLogo variant="combined" size="md" theme="light" />
+            <span style={{ fontSize: '11px', background: '#DBEAFE', color: '#1E40AF', padding: '2px 8px', borderRadius: '12px', fontWeight: 700 }}>MERCHANT CONSOLE</span>
           </div>
           <p style={{ color: '#6B7280', fontSize: '13px', margin: '2px 0 0 0' }}>
             Merchant: <strong>{profile?.name || user?.email}</strong> &bull; UPI: <strong>{profile?.upiConfig.vpa || 'Not Configured'}</strong>

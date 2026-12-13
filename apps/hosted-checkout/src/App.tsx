@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { StatusBadge, NonCustodialDisclosureBanner } from '@nexvrapay/ui';
+import { StatusBadge, NonCustodialDisclosureBanner, BrandLogo } from '@nexvrapay/ui';
 import { PaymentStatus } from '@nexvrapay/shared-types';
 import { PublicCheckoutDetails, PublicPaymentLinkDetails, ApiResponse } from '@nexvrapay/api-contracts';
 
@@ -190,6 +190,9 @@ export default function App() {
       {/* Manual lookup if neither sessionRef nor linkRef is present */}
       {!sessionRef && !linkRef && (
         <div style={{ background: '#FFFFFF', padding: '24px', borderRadius: '12px', border: '1px solid #E5E7EB', boxShadow: '0 2px 4px rgba(0,0,0,0.05)', marginBottom: '20px' }}>
+          <div style={{ marginBottom: '12px' }}>
+            <BrandLogo variant="combined" size="md" theme="light" />
+          </div>
           <h2 style={{ fontSize: '18px', fontWeight: 'bold', marginBottom: '8px', color: '#111827' }}>NexvraPay Checkout</h2>
           <p style={{ color: '#6B7280', fontSize: '14px', marginBottom: '16px' }}>Enter your checkout session reference or payment link ID:</p>
           <form
@@ -510,6 +513,10 @@ export default function App() {
           {/* Footer disclosure */}
           <div style={{ padding: '16px 24px', background: '#F9FAFB', borderTop: '1px solid #E5E7EB' }}>
             <NonCustodialDisclosureBanner />
+            <div style={{ marginTop: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontSize: '11px', color: '#6B7280' }}>
+              <span>Powered by</span>
+              <BrandLogo variant="combined" size="xs" theme="light" />
+            </div>
           </div>
         </div>
       )}

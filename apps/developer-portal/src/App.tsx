@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { NonCustodialDisclosureBanner } from '@nexvrapay/ui';
+import { NonCustodialDisclosureBanner, BrandLogo } from '@nexvrapay/ui';
 import { openApiSpec } from './openapi.js';
 
 type Tab =
@@ -218,7 +218,7 @@ export default function App() {
         <div style={{ maxWidth: '1200px', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <span style={{ fontSize: '20px', fontWeight: 800, letterSpacing: '-0.02em' }}>NexvraPay</span>
+              <BrandLogo variant="combined" size="md" theme="dark" />
               <span style={{ fontSize: '11px', background: '#3B82F6', color: '#FFFFFF', padding: '2px 8px', borderRadius: '12px', fontWeight: 700 }}>
                 DEVELOPER PLATFORM
               </span>

@@ -1,3 +1,9 @@
+<p align="left">
+  <img src="packages/ui/src/assets/nexvrapay-symbol.png" alt="NexvraPay Symbol" height="48" />
+  &nbsp;&nbsp;
+  <img src="packages/ui/src/assets/nexvrapay-wordmark-light.png" alt="NexvraPay" height="34" />
+</p>
+
 # NexvraPay
 
 > **Non-Custodial UPI Payment Initiation, Evidence-Based Verification, and Merchant Management Platform**

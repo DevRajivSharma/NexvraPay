@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { BrandLogo } from '@nexvrapay/ui';
 
 export interface AndroidDownloadPageProps {
   onNavigate: (path: string) => void;
@@ -94,6 +95,9 @@ export const AndroidDownloadPage: React.FC<AndroidDownloadPageProps> = ({ onNavi
       >
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '32px' }}>
           <div style={{ maxWidth: '640px' }}>
+            <div style={{ marginBottom: '16px' }}>
+              <BrandLogo variant="combined" size="md" theme="dark" />
+            </div>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', background: 'rgba(34, 197, 94, 0.2)', border: '1px solid rgba(34, 197, 94, 0.4)', borderRadius: '9999px', padding: '4px 12px', fontSize: '12px', fontWeight: 600, color: '#4ADE80', marginBottom: '16px' }}>
               <span>●</span> Official Release v{metadata.versionName}
             </div>

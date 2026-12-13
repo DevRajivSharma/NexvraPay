@@ -1,4 +1,5 @@
 import React from 'react';
+import { BrandLogo } from '@nexvrapay/ui';
 import { APP_URLS } from '../config/urls.js';
 
 export interface FooterProps {
@@ -12,11 +13,8 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '40px', marginBottom: '40px' }}>
           {/* Column 1: Brand & Philosophy */}
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px' }}>
-              <div style={{ width: '32px', height: '32px', borderRadius: '6px', background: '#2563EB', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#FFF', fontWeight: 800 }}>
-                NP
-              </div>
-              <span style={{ fontSize: '18px', fontWeight: 800, color: '#FFFFFF' }}>NexvraPay</span>
+            <div style={{ display: 'flex', alignItems: 'center', marginBottom: '14px' }}>
+              <BrandLogo variant="combined" size="md" theme="dark" />
             </div>
             <p style={{ fontSize: '13px', lineHeight: 1.6, color: '#9CA3AF', margin: '0 0 16px 0' }}>
               UPI payment collection and dual-source credit-alert evidence matching platform for businesses.

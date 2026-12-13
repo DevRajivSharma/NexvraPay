@@ -1,4 +1,5 @@
 import React from 'react';
+import { BrandLogo } from '@nexvrapay/ui';
 import { APP_URLS, getMerchantSignupUrl } from '../config/urls.js';
 
 export interface HomePageProps {
@@ -14,6 +15,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
           {/* Left Column: Value Proposition */}
           <div>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '6px 12px', background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: '20px', marginBottom: '20px' }}>
+              <BrandLogo variant="symbol" size="xs" decorative />
               <span style={{ fontSize: '12px', fontWeight: 700, color: '#1E40AF' }}>Zero-Custody UPI Infrastructure</span>
               <span style={{ fontSize: '11px', color: '#6B7280' }}>&bull; Direct Bank Settlement</span>
             </div>

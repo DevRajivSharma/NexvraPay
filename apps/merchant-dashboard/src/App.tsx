@@ -1528,16 +1528,18 @@ function MerchantDashboardApp() {
   };
 
   // Load Gmail Integration Status
-  const fetchGmailStatus = useCallback(async () => {
+  const fetchGmailStatus = useCallback(async (): Promise<GmailIntegrationStatus | null> => {
     try {
       const res = await authFetch(`${API_BASE}/api/v1/integrations/gmail/status`);
       const json: ApiResponse<GmailIntegrationStatus> = await res.json();
       if (res.ok && json.success && json.data) {
         setGmailStatus(json.data);
+        return json.data;
       }
     } catch {
       // Handled silently
     }
+    return null;
   }, [authFetch]);
 
 
@@ -1776,21 +1778,75 @@ function MerchantDashboardApp() {
 
 
 
-  // Handle URL query parameters after Google OAuth redirection
-  useEffect(() => {
+  // Capture OAuth callback state on initial mount before session restoration completes
+  const [pendingOAuth] = useState<{
+    status: string | null;
+    error: string | null;
+    isGmailCallbackPath: boolean;
+  }>(() => {
     const params = new URLSearchParams(window.location.search);
-    const statusParam = params.get('status');
-    const emailParam = params.get('email');
-    const errorParam = params.get('error');
+    return {
+      status: params.get('status'),
+      error: params.get('error'),
+      isGmailCallbackPath: window.location.pathname.startsWith('/integrations/gmail'),
+    };
+  });
+  const [oauthProcessed, setOauthProcessed] = useState(false);
 
-    if (statusParam === 'connected') {
-      showFeedback('success', `Gmail account connected successfully: ${emailParam || ''}`);
-      window.history.replaceState({}, document.title, window.location.pathname);
-    } else if (errorParam) {
-      showFeedback('error', `Gmail connection failed: ${errorParam}`);
-      window.history.replaceState({}, document.title, window.location.pathname);
+  // Process Gmail OAuth callback after session restoration completes
+  useEffect(() => {
+    if (isCheckingAuth || oauthProcessed) return undefined;
+    if (!pendingOAuth.status && !pendingOAuth.error && !pendingOAuth.isGmailCallbackPath) {
+      return undefined;
     }
-  }, []);
+
+    let cancelled = false;
+    setOauthProcessed(true);
+
+    const cleanBrowserUrl = () => {
+      if (window.location.pathname !== '/' || window.location.search) {
+        window.history.replaceState({}, document.title, '/');
+      }
+    };
+
+    if (pendingOAuth.error) {
+      if (accessToken) setActiveTab('overview');
+      showFeedback('error', `Gmail connection failed: ${pendingOAuth.error}`);
+      cleanBrowserUrl();
+      return undefined;
+    }
+
+    if (pendingOAuth.status === 'connected') {
+      if (!accessToken) {
+        showFeedback('success', 'Gmail authorization completed. Please sign in to verify your connection.');
+        cleanBrowserUrl();
+        return undefined;
+      }
+
+      setActiveTab('overview');
+      fetchGmailStatus().then((verifiedStatus) => {
+        if (cancelled) return;
+        if (verifiedStatus?.isConnected) {
+          showFeedback(
+            'success',
+            `Gmail account connected successfully${verifiedStatus.connectedEmail ? `: ${verifiedStatus.connectedEmail}` : ''}`
+          );
+        } else {
+          showFeedback('error', 'Gmail authorization returned, but the connection could not be verified. Please retry.');
+        }
+        cleanBrowserUrl();
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    if (pendingOAuth.isGmailCallbackPath) {
+      if (accessToken) setActiveTab('overview');
+      cleanBrowserUrl();
+    }
+    return undefined;
+  }, [isCheckingAuth, oauthProcessed, pendingOAuth, accessToken, fetchGmailStatus, showFeedback]);
 
   // Initial session restoration on mount
   useEffect(() => {

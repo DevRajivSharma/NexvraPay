@@ -70,9 +70,43 @@ describe('NexvraPay Rebranding & Domain Migration Verification', () => {
       assert.equal(signupRedirect?.destination, 'https://app.nexvrapay.online/', `${rel} must redirect /signup`);
       assert.equal(registerRedirect?.destination, 'https://app.nexvrapay.online/', `${rel} must redirect /register`);
       assert.ok(spaRewrite?.source.includes('assets/'), `${rel} SPA catch-all must exclude /assets/`);
+      assert.ok(spaRewrite?.source.includes('api/'), `${rel} SPA catch-all must exclude /api/`);
       assert.ok(spaRewrite?.source.includes('site\\.webmanifest'), `${rel} SPA catch-all must exclude site.webmanifest`);
       assert.ok(spaRewrite?.source.includes('favicon\\.ico'), `${rel} SPA catch-all must exclude favicon.ico`);
     }
+  });
+
+  test('9. All dashboard/checkout/docs apps define Vercel SPA rewrites excluding API and static assets', () => {
+    const rootDir = process.cwd();
+    const spaApps = [
+      'apps/merchant-dashboard/vercel.json',
+      'apps/admin-dashboard/vercel.json',
+      'apps/hosted-checkout/vercel.json',
+      'apps/developer-portal/vercel.json',
+    ];
+
+    for (const rel of spaApps) {
+      const configPath = path.resolve(rootDir, rel);
+      assert.ok(fs.existsSync(configPath), `${rel} must exist`);
+      const cfg = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+      const rewrite = cfg.rewrites?.find((r: any) => r.destination === '/index.html');
+      assert.ok(rewrite, `${rel} must define SPA catch-all rewrite to /index.html`);
+      assert.ok(rewrite.source.includes('api/'), `${rel} must exclude /api/`);
+      assert.ok(rewrite.source.includes('assets/'), `${rel} must exclude /assets/`);
+      assert.ok(rewrite.source.includes('favicon\\.ico'), `${rel} must exclude favicon.ico`);
+      assert.ok(rewrite.source.includes('site\\.webmanifest'), `${rel} must exclude site.webmanifest`);
+    }
+  });
+
+  test('10. Gmail OAuth callback redirects to /integrations/gmail?status=connected without email PII in query string', () => {
+    const rootDir = process.cwd();
+    const integrationsPath = path.resolve(rootDir, 'apps/api/src/modules/integrations/index.ts');
+    const src = fs.readFileSync(integrationsPath, 'utf8');
+
+    assert.ok(src.includes('`${config.FRONTEND_URL}/integrations/gmail`'));
+    assert.ok(src.includes('`${frontendRedirectBase}?status=connected`'));
+    assert.ok(!src.includes('&email=${encodeURIComponent(connectedEmail)}'), 'Email must not be leaked in OAuth redirect URL');
+    assert.ok(src.includes('`${frontendRedirectBase}?error=${encodeURIComponent'));
   });
 
   test('5. Cloudflare Worker wrangler.toml dispatches to api.nexvrapay.online', () => {

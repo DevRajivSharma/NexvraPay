@@ -44,7 +44,7 @@
       "destination": "/robots.txt"
     },
     {
-      "source": "/((?!assets/|privacy|terms|downloads|robots\\.txt|sitemap\\.xml|site\\.webmanifest|favicon\\.ico|favicon-|apple-touch-icon|icon-|og-image).*)",
+      "source": "/((?!api/|v1/|assets/|privacy|terms|downloads|robots\\.txt|sitemap\\.xml|site\\.webmanifest|favicon\\.ico|favicon-|apple-touch-icon|icon-|og-image).*)",
       "destination": "/index.html"
     }
   ],

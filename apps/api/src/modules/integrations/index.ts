@@ -89,9 +89,7 @@ router.get('/gmail/callback', async (req: Request, res: Response) => {
       { upsert: true, new: true }
     );
 
-    res.redirect(
-      `${frontendRedirectBase}?status=connected&email=${encodeURIComponent(connectedEmail)}`
-    );
+    res.redirect(`${frontendRedirectBase}?status=connected`);
   } catch (err: any) {
     res.redirect(
       `${frontendRedirectBase}?error=${encodeURIComponent(err.message || 'OAuth verification failed')}`

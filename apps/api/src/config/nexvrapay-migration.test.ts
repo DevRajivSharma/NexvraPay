@@ -120,14 +120,27 @@ describe('NexvraPay Rebranding & Domain Migration Verification', () => {
     assert.equal(overridden.merchantDashboard, 'https://staging-app.nexvrapay.online');
   });
 
-  test('8. Frontend API endpoint construction appends /api/v1 exactly once', () => {
+  test('8. Frontend API endpoint construction appends /api/v1 exactly once and rejects invalid overrides', () => {
     const base = normalizeApiBaseUrl('https://api.nexvrapay.online/');
     assert.equal(`${base}/api/v1/auth/login`, 'https://api.nexvrapay.online/api/v1/auth/login');
+    assert.equal(`${base}/api/v1/auth/refresh`, 'https://api.nexvrapay.online/api/v1/auth/refresh');
     assert.equal(`${base}/api/v1/admin/auth/login`, 'https://api.nexvrapay.online/api/v1/admin/auth/login');
     assert.equal(`${base}/api/v1/checkout/chk_123`, 'https://api.nexvrapay.online/api/v1/checkout/chk_123');
     assert.equal(
       normalizeApiBaseUrl('https://api.nexvrapay.online/api/v1/'),
       'https://api.nexvrapay.online'
     );
+    assert.equal(normalizeApiBaseUrl('/api/v1'), '');
+    assert.equal(normalizeApiBaseUrl('not-a-url'), '');
+
+    // Relative, malformed, HTTP, or localhost overrides must safely fall back to https://api.nexvrapay.online in production
+    for (const badOverride of ['', '   ', '/api/v1', '/v1', 'not-a-url', 'http://api.nexvrapay.online', 'https://localhost:4000', 'http://127.0.0.1:4000']) {
+      const resolved = resolveAppUrls({ isProd: true, env: { VITE_API_URL: badOverride } });
+      assert.equal(
+        resolved.api,
+        'https://api.nexvrapay.online',
+        `Invalid production override "${badOverride}" must fall back to https://api.nexvrapay.online`
+      );
+    }
   });
 });

@@ -30,30 +30,81 @@ export const DEVELOPMENT_URLS: Readonly<AppUrls> = {
   api: 'http://localhost:4000',
 };
 
+function isLocalHostname(hostname: string): boolean {
+  const lower = hostname.toLowerCase();
+  return lower === 'localhost' || lower === '127.0.0.1' || lower.endsWith('.local');
+}
+
 /**
  * Normalizes an API base URL by trimming whitespace, trailing slashes,
  * and an accidental `/api/v1` or `/v1` suffix so callers can append `/api/v1/...` once.
+ * Returns an empty string if the input is empty, relative, or malformed.
  */
 export function normalizeApiBaseUrl(rawUrl: string): string {
-  return rawUrl
-    .trim()
-    .replace(/\/+$/, '')
-    .replace(/\/(?:api\/)?v1$/i, '');
+  const trimmed = rawUrl.trim();
+  if (!trimmed || trimmed.startsWith('/')) {
+    return '';
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return '';
+    }
+    const cleanPath = parsed.pathname
+      .replace(/\/+$/, '')
+      .replace(/\/(?:api\/)?v1$/i, '');
+    return `${parsed.origin}${cleanPath}`;
+  } catch {
+    return '';
+  }
 }
 
-function cleanOverride(val: unknown): string | undefined {
+function validateUrlOverride(
+  val: unknown,
+  isProd: boolean,
+  isApi = false
+): string | undefined {
   if (typeof val !== 'string') return undefined;
-  const trimmed = val.trim().replace(/\/+$/, '');
-  return trimmed.length > 0 ? trimmed : undefined;
+  const trimmed = val.trim();
+  if (!trimmed || trimmed.startsWith('/')) return undefined;
+
+  try {
+    const parsed = new URL(trimmed);
+    if (isProd) {
+      if (parsed.protocol !== 'https:') return undefined;
+      if (isLocalHostname(parsed.hostname)) return undefined;
+    } else if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return undefined;
+    }
+
+    if (isApi) {
+      const normalized = normalizeApiBaseUrl(trimmed);
+      return normalized.length > 0 ? normalized : undefined;
+    }
+
+    return trimmed.replace(/\/+$/, '');
+  } catch {
+    return undefined;
+  }
+}
+
+function readBuildTimeEnv(): Record<string, string | undefined> {
+  const metaEnv = (import.meta as any)?.env;
+  return {
+    VITE_WEBSITE_URL: metaEnv?.VITE_WEBSITE_URL,
+    VITE_MERCHANT_DASHBOARD_URL: metaEnv?.VITE_MERCHANT_DASHBOARD_URL,
+    VITE_HOSTED_CHECKOUT_URL: metaEnv?.VITE_HOSTED_CHECKOUT_URL,
+    VITE_ADMIN_DASHBOARD_URL: metaEnv?.VITE_ADMIN_DASHBOARD_URL,
+    VITE_DEVELOPER_PORTAL_URL: metaEnv?.VITE_DEVELOPER_PORTAL_URL,
+    VITE_API_URL: metaEnv?.VITE_API_URL,
+  };
 }
 
 export function detectProductionEnvironment(): boolean {
   const isBrowser = typeof window !== 'undefined';
   if (isBrowser) {
-    const host = window.location.hostname;
-    const isLocalHost =
-      host === 'localhost' || host === '127.0.0.1' || host.endsWith('.local');
-    return !isLocalHost;
+    return !isLocalHostname(window.location.hostname);
   }
 
   const metaEnv = (import.meta as any)?.env;
@@ -73,29 +124,25 @@ export function resolveAppUrls(options?: {
   isProd?: boolean;
 }): AppUrls {
   const isProd = options?.isProd ?? detectProductionEnvironment();
-  const env =
-    options?.env ??
-    ((import.meta as any)?.env as Record<string, string | undefined> | undefined) ??
-    {};
+  const env = options?.env ?? readBuildTimeEnv();
   const defaults = isProd ? PRODUCTION_URLS : DEVELOPMENT_URLS;
 
-  const rawApi = cleanOverride(env.VITE_API_URL) ?? defaults.api;
-
   return {
-    website: cleanOverride(env.VITE_WEBSITE_URL) ?? defaults.website,
-    merchantDashboard: cleanOverride(env.VITE_MERCHANT_DASHBOARD_URL) ?? defaults.merchantDashboard,
-    hostedCheckout: cleanOverride(env.VITE_HOSTED_CHECKOUT_URL) ?? defaults.hostedCheckout,
-    adminDashboard: cleanOverride(env.VITE_ADMIN_DASHBOARD_URL) ?? defaults.adminDashboard,
-    developerPortal: cleanOverride(env.VITE_DEVELOPER_PORTAL_URL) ?? defaults.developerPortal,
-    api: normalizeApiBaseUrl(rawApi),
+    website: validateUrlOverride(env.VITE_WEBSITE_URL, isProd) ?? defaults.website,
+    merchantDashboard:
+      validateUrlOverride(env.VITE_MERCHANT_DASHBOARD_URL, isProd) ?? defaults.merchantDashboard,
+    hostedCheckout:
+      validateUrlOverride(env.VITE_HOSTED_CHECKOUT_URL, isProd) ?? defaults.hostedCheckout,
+    adminDashboard:
+      validateUrlOverride(env.VITE_ADMIN_DASHBOARD_URL, isProd) ?? defaults.adminDashboard,
+    developerPortal:
+      validateUrlOverride(env.VITE_DEVELOPER_PORTAL_URL, isProd) ?? defaults.developerPortal,
+    api: validateUrlOverride(env.VITE_API_URL, isProd, true) ?? defaults.api,
   };
 }
 
 export const APP_URLS: AppUrls = resolveAppUrls();
 
-/**
- * Query parameters supported by the merchant dashboard root page (e.g., OAuth callbacks).
- */
 const SUPPORTED_MERCHANT_PARAMS = new Set(['status', 'email', 'error']);
 
 function sanitizeMerchantParams(searchParams?: string): string {

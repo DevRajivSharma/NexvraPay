@@ -46,7 +46,7 @@ Each frontend is deployed independently as a static single-page application (SPA
 ## 3. Render Deployment (API)
 
 The API is deployed on Render using the provided `infrastructure/deployment/render.yaml` or a native Node service:
-- **Build Command**: `npm install && npm run build --workspace=@rgs-ledger/api`
+- **Build Command**: `npm install && npm run build --workspace=@nexvrapay/api`
 - **Start Command**: `node apps/api/dist/server.js`
 - **Health Check Path**: `/health`
 

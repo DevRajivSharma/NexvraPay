@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>One Payment, Two Signals | NexvraPay</title>
+<style>
+@font-face{font-family:Instrument Sans;src:url(assets/instrument-sans.woff2) format("woff2");font-weight:400 700;font-display:swap}
+:root{--ink:#0f172a;--black:#080f1e;--blue:#2563eb;--bright:#93c5fd;--green:#10b981;--white:#f7faff;--ui:system-ui,-apple-system,"Segoe UI",sans-serif;--display:"Instrument Sans",var(--ui);--mono:"Cascadia Mono",Consolas,monospace}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;background:#080f1e;color:var(--white);font-family:var(--ui)}
+button,input{font:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+#stage{width:1920px;height:1080px;position:fixed;left:50%;top:50%;overflow:hidden;isolation:isolate;transform:translate(-50%,-50%) scale(var(--fit,1));transform-origin:center;background:var(--black)}
+#world{width:100%;height:100%;position:absolute;inset:0;transform-origin:center;overflow:visible}
+.backdrop{position:absolute;inset:-220px;background:linear-gradient(158deg,#070d1a 13%,#0b1529 41%,#102a50 86%,#0c1c36);overflow:hidden}
+.light{position:absolute;inset:10% 1%;background:radial-gradient(ellipse 38% 52% at 72% 59%,#205cbd84 0%,#143e8a48 48%,transparent 84%),radial-gradient(ellipse 28% 25% at 90% 27%,#497ed451,transparent 82%);will-change:transform}
+.horizon{position:absolute;inset:0;background:linear-gradient(180deg,transparent 70%,#06102155 73%,transparent 78%),radial-gradient(ellipse 47% 14% at 68% 77%,#5887d433,transparent 84%);opacity:.75}
+#optics{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.vignette{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 74% 77% at 52% 48%,transparent 46%,#0207126e 100%);z-index:8}
+.grain{position:absolute;inset:0;pointer-events:none;background:url(assets/grain.png) repeat;mix-blend-mode:soft-light;opacity:.24;z-index:9}
+.hud{position:absolute;inset:67px 92px auto;z-index:12;display:flex;align-items:center;justify-content:space-between;pointer-events:none;opacity:0}
+.mini-brand,.brand-lock{display:flex;align-items:center;gap:.25em;font:800 42px/.95 var(--ui);letter-spacing:-.035em;white-space:nowrap}
+.mini-brand{font-size:30px;gap:13px}
+.mark{position:relative;display:grid;place-items:center;flex:none;width:1.51em;height:1.51em;border-radius:.335em;background:#2563eb;color:white;letter-spacing:0;font-size:.79em;font-weight:800;box-shadow:inset 0 1px 0 #fff3}
+.demo-tag{color:#d5e4fa;font-size:26px;font-weight:550;padding:11px 19px;border:1px solid #a6c7fc44;border-radius:100px;background:#112544a0;letter-spacing:.005em}
+.demo-tag::before{content:"";display:inline-block;background:#93c5fd;width:8px;height:8px;border-radius:50%;vertical-align:3px;margin-right:12px}
+.shot{position:absolute;inset:0;visibility:hidden;pointer-events:none;perspective:1800px;transform-style:preserve-3d}
+.shot h1,.shot h2,.shot p{margin:0}
+.copy{position:absolute;z-index:3;font-family:var(--display);font-weight:570;letter-spacing:-.058em;font-size:102px;line-height:.98}
+.copy .line{display:block;overflow:visible}
+.copy .line>span{display:inline-block;will-change:transform}
+.copy .tone{color:#a7c9ff}
+.caption{font:500 29px/1.33 var(--ui);letter-spacing:-.021em;color:#c4d8fb;display:block;margin-top:31px}
+.micro{font:600 20px/1.2 var(--mono);letter-spacing:.045em}
+.ico{width:1em;height:1em;display:inline-block;flex:none;vertical-align:-.13em;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.card{position:absolute;background:#f9fafb;color:#111827;border:1px solid #e4edff;border-radius:28px;box-shadow:0 6px 16px #0002,0 40px 112px #02071185,0 0 0 1px #ffffff17;transform-style:preserve-3d}
+.glass{border:1px solid #719edf65;background:linear-gradient(152deg,#193962e8,#0c1b34e8 82%);color:#eef5ff;box-shadow:inset 0 1px 0 #cfe1ff32,0 24px 80px #030a1b9c;border-radius:28px}
+.status{display:inline-flex;align-items:center;gap:10px;border:1px solid;white-space:nowrap;font-weight:750;border-radius:100px;padding:10px 16px;font-size:22px;line-height:1.15}
+.status:before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
+.pending{background:#fef3c7;color:#854d0e;border-color:#fde68a}
+.partial{background:#dbeafe;color:#1e40af;border-color:#bfdbfe}
+.success{background:#d1fae5;color:#065f46;border-color:#a7f3d0}
+.review{background:#fff1df;color:#9a4e05;border-color:#f6d19e}
+.tabular{font-variant-numeric:tabular-nums}
+.floor-glow{position:absolute;width:1040px;height:185px;left:786px;top:792px;transform:rotate(-10deg);background:radial-gradient(ellipse,#74abff4d 0%,#2563eb26 38%,transparent 69%);pointer-events:none}
+
+/* Brand and rounded-square stage motif */
+.brand-light{position:absolute;left:268px;top:120px;width:1400px;height:834px;background:radial-gradient(ellipse 50% 34% at 48% 62%,#2a62d450,transparent 77%);pointer-events:none}
+.brand-platform{position:absolute;left:407px;top:687px;width:1106px;height:157px;border-radius:50%;background:radial-gradient(ellipse,#437ce34d,transparent 69%);transform:rotate(-8deg)}
+.brand-lock.hero-lock{position:absolute;left:50%;top:49%;transform:translate(-50%,-50%);font-size:132px;gap:36px;letter-spacing:-.052em}
+.hero-lock .mark{box-shadow:inset 1px 2px 0 #e1edff42,0 5px 0 #173b87,0 21px 72px #1d54ce84}
+.brand-lock .word-shell{overflow:hidden;padding:0 21px 16px 0;margin-right:-21px;margin-bottom:-16px}
+.brand-lock .word{display:block}
+.brand-rule{position:absolute;left:610px;top:727px;width:700px;height:1px;background:linear-gradient(90deg,transparent,#7db2ff94 48%,transparent)}
+.end-lock{position:absolute;left:50%;top:47%;transform:translate(-50%,-50%);font-size:126px;gap:34px;letter-spacing:-.052em}
+.address{position:absolute;left:50%;top:65%;transform:translateX(-50%);font:550 45px/1 var(--display);letter-spacing:-.021em;color:#a7c9ff;white-space:nowrap;text-decoration:none;pointer-events:auto}
+.end-rule{position:absolute;left:50%;top:61%;width:390px;height:1px;transform:translateX(-50%);background:linear-gradient(90deg,transparent,#9cc5fd94,transparent)}
+
+/* Merchant request and customer checkout */
+#checkout .copy{left:141px;top:321px;width:760px}
+.request{left:807px;top:650px;width:285px;padding:26px 26px 27px;z-index:4}
+.request strong,.request small{display:block}
+.request small{color:#a9c8f4;font-size:21px;margin-bottom:9px}
+.request strong{font-size:30px;line-height:1.15}
+.request .created{margin-top:18px;font-size:21px;color:#b8d5ff;display:flex;align-items:center;gap:8px}
+.checkout{left:1116px;top:165px;width:534px;height:738px;z-index:3;overflow:hidden;text-align:center}
+.checkout-head{padding:25px 24px 17px;border-bottom:1px solid #e6eaf2;background:#fff}
+.checkout-head .merchant-label{font-size:19px;color:#637289;font-weight:740;letter-spacing:.09em;text-transform:uppercase}
+.checkout-head h2{font-size:33px;font-weight:760;margin-top:3px;letter-spacing:-.04em}
+.checkout-head .order{font-size:18px;color:#64748b;margin-top:5px}
+.checkout-head .amount{font-size:58px;font-weight:800;letter-spacing:-.055em;line-height:1.07;margin:9px 0 12px}
+.qr-zone{height:333px;position:relative;display:grid;align-content:center;justify-items:center;gap:12px}
+.qr-frame{position:relative;overflow:hidden;width:254px;height:254px;background:white;border:1px solid #dce5f1;border-radius:18px;padding:13px;box-shadow:0 6px 20px #10224314}
+.qr-frame img{display:block;width:100%;height:100%}
+.scan-line{position:absolute;left:10px;right:10px;height:4px;top:12px;opacity:0;background:#2563eb;box-shadow:0 0 21px 5px #60a5fa9c}
+.qr-cue{color:#344863;font-size:23px;font-weight:650}
+.checkout-foot{background:#fff;border-top:1px solid #e9eef6;height:141px;padding:18px 28px;color:#51627a;font-size:19px}
+.upi-button{border-radius:10px;padding:12px;background:#2563eb;color:#fff;font-size:23px;font-weight:740;margin-top:9px}
+
+/* Direct UPI path */
+#direct .copy{left:135px;top:355px;width:760px;font-size:98px}
+.bank-motion{position:absolute;inset:0}
+.customer{left:864px;top:560px;width:304px;padding:27px;color:#eaf3ff;z-index:2}
+.customer-icon,.bank-icon,.evidence-icon{width:72px;height:72px;border-radius:17px;background:#dbeafe;color:#1e4ca4;display:grid;place-items:center;font-size:43px;flex:none}
+.customer-icon{width:58px;height:58px;font-size:35px;background:#2d5080;color:#d7e9ff;margin-bottom:13px}
+.customer strong,.customer span{display:block}
+.customer strong{font-size:28px;letter-spacing:-.035em}
+.customer .tag,.bank .tag{margin-top:7px;color:#9fc2f6;font-size:23px}
+.bank{left:1223px;top:263px;width:550px;min-height:371px;padding:37px 39px;z-index:2}
+.bank .bank-icon{margin-bottom:24px}
+.bank h2{font-size:40px;letter-spacing:-.046em;margin-bottom:4px}
+.bank .amount{font-size:58px;font-weight:790;letter-spacing:-.055em;margin-top:23px;padding-top:19px;border-top:1px solid #8eb8fc3d}
+.bank .amount small{font-size:22px;color:#a9c7fb;font-weight:550;letter-spacing:0;margin-left:14px}
+.path-art{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.transfer-base,.proof-base{fill:none;stroke:#a9ceff36;stroke-width:3}
+.transfer-progress{fill:none;stroke:#8bbaff;stroke-width:4;filter:drop-shadow(0 0 11px #619bff)}
+.pulse-dot{fill:#e0eeff;filter:drop-shadow(0 0 10px #508bff)}
+.transfer-note{position:absolute;left:1149px;top:702px;font:600 22px/1.1 var(--ui);color:#c2d9ff;letter-spacing:-.01em}
+
+/* The same transaction, with separately matched sources */
+#proof .copy{top:177px;left:0;width:100%;text-align:center;font-size:86px}
+.proof-base{stroke:#9fcaff53;stroke-width:2.5}
+.proof-progress{fill:none;stroke:#97c6ff;stroke-width:4;filter:drop-shadow(0 0 9px #619bff)}
+.proof-led{fill:#dcecff;filter:drop-shadow(0 0 12px #60a5fa)}
+.evidence{top:466px;width:405px;min-height:208px;padding:26px;border-radius:24px;z-index:2;overflow:hidden}
+.evidence.email{left:105px}
+.evidence.android{right:105px}
+.evidence-head{display:flex;align-items:center;gap:15px}
+.evidence-icon{width:55px;height:55px;border-radius:13px;font-size:33px;background:#264d80;color:#bddaff}
+.evidence.android .evidence-icon{color:#94e7d7;background:#164c54}
+.evidence h2{font-size:27px;letter-spacing:-.035em}
+.evidence .sub{color:#b6cbec;font-size:18px;margin-top:2px}
+.evidence .meta{display:flex;align-items:center;justify-content:space-between;border-top:1px solid #8bb9ff38;margin-top:21px;padding-top:17px;font-size:20px;color:#d6e7ff}
+.evidence .match{display:block;font-size:18px;color:#93edcf;margin-top:12px;font-weight:750}
+.proof-order{left:611px;top:353px;width:698px;height:427px;padding:34px 40px;overflow:hidden;z-index:3;background:#f9fbff}
+.proof-top{display:flex;justify-content:space-between;align-items:flex-start;padding-bottom:24px;border-bottom:1px solid #e0e8f5}
+.proof-top small{display:block;color:#536580;font-size:23px;margin-bottom:6px}
+.proof-top strong{font-size:34px;letter-spacing:-.035em}
+.proof-top .amount{font-size:46px;line-height:1.2;letter-spacing:-.052em}
+.proof-status{height:100px;display:grid;place-items:center;position:relative}
+.proof-status .status{grid-area:1/1;font-size:25px;padding:13px 20px}
+.proof-rows{display:grid;gap:12px}
+.proof-row{position:relative;display:flex;align-items:center;justify-content:space-between;background:#edf3fc;min-height:56px;border-radius:10px;padding:0 16px;font-size:23px;font-weight:680}
+.proof-row>span:last-child{position:relative;width:146px;height:31px;text-align:right;font-size:20px;display:grid;align-items:center}
+.proof-row em{grid-area:1/1;font-style:normal;color:#677994}
+.proof-row .matched{color:#067857;font-weight:760}
+.proof-note{position:absolute;z-index:2;top:831px;width:100%;text-align:center;color:#c2d9ff;font-size:25px;letter-spacing:-.023em}
+.proof-bloom{position:absolute;left:445px;top:144px;width:1030px;height:900px;background:radial-gradient(ellipse,#32d9bb55 0%,#3478ff38 37%,transparent 69%);mix-blend-mode:screen;opacity:0}
+
+/* Merchant dashboard, with its overview, analytics and reconciliation views */
+#dashboard .copy{left:124px;top:359px;width:520px;font-size:87px}
+.dashboard{left:653px;top:194px;width:1140px;height:712px;border-radius:26px;overflow:hidden;z-index:2}
+.dash-head{display:flex;align-items:center;justify-content:space-between;background:#fff;border-bottom:1px solid #e5e7eb;height:84px;padding:0 33px}
+.dash-head .mini-brand{color:#111827;font-size:31px}
+.dash-head .shop{color:#51627a;font-size:22px;font-weight:650}
+.dash-nav{height:69px;background:#fff;display:flex;gap:37px;align-items:stretch;padding:0 36px;border-bottom:1px solid #e5e7eb;position:relative}
+.dash-nav span{display:grid;place-items:center;color:#55627a;font-size:23px;font-weight:650}
+.dash-nav .tab-line{position:absolute;bottom:0;left:35px;width:107px;height:3px;background:#2563eb}
+.dash-view{position:absolute;inset:154px 0 0;padding:32px 36px 38px}
+.dash-view h2{font-size:37px;color:#111827;letter-spacing:-.044em;margin-bottom:22px}
+.overview-table,.dash-chart,.case-table{background:#fff;border:1px solid #e5e7eb;border-radius:17px;overflow:hidden}
+.table-line{display:grid;align-items:center;grid-template-columns:1.01fr .73fr 1.42fr;gap:12px;min-height:69px;padding:0 22px;border-bottom:1px solid #e9eef5;font-size:24px}
+.table-line.th{min-height:54px;background:#f1f5fb;color:#475569;font-size:19px;font-weight:740;letter-spacing:.025em}
+.table-line:last-child{border-bottom:0}
+.table-line.focus-row{background:#effbf7}
+.table-line .status{font-size:18px;padding:8px 11px;justify-self:start}
+.dash-chart{padding:21px 28px 14px}
+.chart-heading{display:flex;align-items:center;justify-content:space-between}
+.chart-heading strong{font-size:25px;letter-spacing:-.022em}
+.chart-legend{display:flex;gap:20px;color:#4b5563;font-size:17px}
+.key::before{display:inline-block;content:"";width:10px;height:10px;background:#60a5fa;margin-right:5px}
+.key.good::before{background:#10b981}
+.bars{display:grid;grid-template-columns:repeat(7,1fr);gap:25px;margin-top:24px;padding:0 19px;border-bottom:1px solid #e8eef5;background:repeating-linear-gradient(0deg,transparent 0 49px,#eef2f8 49px 50px);height:230px}
+.bar-pair{display:flex;align-items:end;justify-content:center;gap:8px;position:relative;padding-bottom:30px;border-bottom:1px solid #e8eef5}
+.bar{height:var(--bar);width:26px;border-radius:5px 5px 0 0;background:#93c5fd;transform-origin:bottom center}
+.bar.ok{background:#10b981}
+.bar-pair span{position:absolute;bottom:5px;color:#5f6f84;font-size:16px}
+.case-table .table-line{grid-template-columns:1fr 1.18fr 1.4fr}
+.case-table .exception-row{background:#fffbeb}
+.case-note{color:#5e6b80;font-size:25px;margin-top:21px!important}
+
+/* Developer portal and automated signature-verified delivery */
+#developer .copy{left:137px;top:347px;font-size:91px;width:690px}
+.developer{left:853px;top:217px;width:913px;height:649px;overflow:hidden;background:#f9fafb;z-index:2}
+.dev-head{background:#111827;color:#f4f7fd;height:91px;display:flex;align-items:center;justify-content:space-between;padding:0 32px;font-size:22px;font-weight:660}
+.dev-head .mini-brand{font-size:31px}
+.dev-body{position:absolute;inset:91px 0 0;display:grid;grid-template-columns:192px 1fr}
+.dev-sidebar{display:flex;flex-direction:column;gap:7px;background:#fff;border-right:1px solid #e4e9f3;padding:22px 12px}
+.dev-sidebar span{padding:12px 12px;border-radius:8px;color:#4b5563;font-size:20px;font-weight:650}
+.dev-sidebar span.active{color:#164797;background:#e9f2ff}
+.dev-view{position:absolute;inset:0 0 0 192px;padding:29px 31px}
+.dev-view h2{font-size:35px;letter-spacing:-.039em;margin-bottom:21px}
+.route{display:flex;align-items:center;gap:16px;background:#eaf2ff;border:1px solid #c9ddff;border-radius:10px;font:650 27px/1.18 var(--mono);padding:13px 15px;color:#11366a;white-space:nowrap}
+.route b{background:#2563eb;color:#fff;border-radius:6px;font:750 18px/1 var(--ui);padding:8px 10px}
+.codebox{margin-top:19px;border-radius:13px;background:#0f172a;color:#deebff;padding:22px 24px;font:500 23px/1.37 var(--mono);white-space:pre;overflow:hidden}
+.codebox .keyname{color:#a8c9ff}
+.codebox .value{color:#a2f2d5}
+.event{display:flex;align-items:center;justify-content:space-between;min-height:64px;padding:0 17px;border:1px solid #bbecd9;background:#eafbf4;color:#075b42;border-radius:11px;font:700 26px/1 var(--mono)}
+.event .ico{font-size:29px}
+.destination{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#284769;font-size:20px;font-weight:650;margin-top:16px}
+.destination code{color:#173961;font-family:var(--mono);font-size:20px}
+.destination span{color:#087050;white-space:nowrap}
+
+/* Browser controls stay outside the rendered stage. */
+#controls{position:fixed;z-index:20;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(940px,calc(100% - 24px));padding:10px;display:flex;align-items:center;gap:8px;color:#eff6ff;border:1px solid #647da66b;background:#0b172ce6;border-radius:14px;box-shadow:0 7px 30px #0008;backdrop-filter:blur(14px)}
+#controls button{min-height:38px;border:1px solid #6a88b66b;color:inherit;background:#1a3156;border-radius:7px;padding:5px 10px}
+#controls input{flex:1;min-width:45px;accent-color:#60a5fa}
+#controls output{min-width:99px;text-align:right;font:12px var(--mono);white-space:nowrap}
+:focus-visible{outline:2px solid #93c5fd;outline-offset:3px}
+#load-state{position:fixed;inset:0;display:grid;place-items:center;color:#d8e8ff;font:16px var(--ui);pointer-events:none}
+@media(max-width:540px){#controls{flex-wrap:wrap}#controls input{flex-basis:50%;order:2}#controls output{order:2}#controls button{min-height:35px}}
+</style>
+<script src="assets/gsap.min.js"></script>
+<script src="assets/optics.js"></script>
+</head>
+<body>
+<div id="stage" aria-label="One Payment, Two Signals. A NexvraPay product demonstration.">
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+    <defs>
+      <filter id="blur-x" x="-70%" y="-70%" width="240%" height="240%"><feGaussianBlur stdDeviation="16 2"/></filter>
+      <filter id="blur-y" x="-70%" y="-70%" width="240%" height="240%"><feGaussianBlur stdDeviation="2 12"/></filter>
+    </defs>
+    <symbol id="icon-phone" viewBox="0 0 24 24"><rect x="6" y="2.8" width="12" height="18.4" rx="2.4"/><path d="M10.5 18h3"/></symbol>
+    <symbol id="icon-bank" viewBox="0 0 24 24"><path d="M3 9h18l-9-5-9 5Zm2 11h14M6 11v6m4-6v6m4-6v6m4-6v6M3 21h18"/></symbol>
+    <symbol id="icon-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></symbol>
+    <symbol id="icon-android" viewBox="0 0 24 24"><path d="m7 4 1.7 3m8.3-3-1.7 3M3.5 17a8.5 8.5 0 0 1 17 0Z"/><path d="M8.8 12.8h.1m6.2 0h.1"/></symbol>
+    <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></symbol>
+    <symbol id="icon-qr" viewBox="0 0 24 24"><path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15h3v3h3m-6 3v-2m6-4v1"/></symbol>
+    <symbol id="icon-bolt" viewBox="0 0 24 24"><path d="m13 2-8 12h6l-1 8 9-12h-6l1-8Z"/></symbol>
+  </svg>
+  <div id="world">
+    <div class="backdrop"><div class="light"></div><div class="horizon"></div></div>
+    <canvas id="optics" width="1920" height="1080" aria-hidden="true"></canvas>
+
+    <div class="shot" id="opening">
+      <div class="brand-light"></div><div class="brand-platform"></div><div class="brand-rule"></div>
+      <div class="brand-lock hero-lock"><span class="mark">NP</span><span class="word-shell"><span class="word">NexvraPay</span></span></div>
+    </div>
+
+    <div class="shot" id="checkout">
+      <div class="floor-glow"></div>
+      <h1 class="copy"><span class="line"><span>Create a UPI</span></span><span class="line tone"><span>checkout</span></span></h1>
+      <div class="request glass"><small>Payment request</small><strong>#NP-DEMO-024</strong><span class="created"><svg class="ico"><use href="#icon-qr"/></svg> QR Generated</span></div>
+      <div class="card checkout">
+        <div class="checkout-head"><div class="merchant-label">Payment request</div><h2>Studio North</h2><div class="order">Order #NP-DEMO-024</div><div class="amount tabular">₹1,250.00</div><span class="status pending">Pending Payment</span></div>
+        <div class="qr-zone"><div class="qr-frame"><img src="assets/demo-qr.svg" alt="Demonstration QR without any payment URI"><div class="scan-line"></div></div><div class="qr-cue">Scan with any UPI app</div></div>
+        <div class="checkout-foot">Or pay directly on mobile<div class="upi-button">Pay with UPI</div></div>
+      </div>
+    </div>
+
+    <div class="shot" id="direct">
+      <h2 class="copy"><span class="line"><span>Direct to your</span></span><span class="line tone"><span>bank account</span></span></h2>
+      <div class="bank-motion">
+        <svg class="path-art" aria-hidden="true" viewBox="0 0 1920 1080">
+          <path class="transfer-base" d="M 1090 688 C 1250 734 1409 740 1468 627"/>
+          <path class="transfer-progress" id="transfer-path" pathLength="1" d="M 1090 688 C 1250 734 1409 740 1468 627"/>
+          <circle class="pulse-dot" id="transfer-dot" r="8"/>
+        </svg>
+        <div class="card glass customer"><div class="customer-icon"><svg class="ico"><use href="#icon-phone"/></svg></div><strong>Customer’s UPI app</strong><span class="tag">Payment sent</span></div>
+        <div class="card glass bank"><div class="bank-icon"><svg class="ico"><use href="#icon-bank"/></svg></div><h2>Merchant bank account</h2><div class="tag">Linked to merchant UPI ID</div><div class="amount tabular">₹1,250.00 <small>UPI credit</small></div></div>
+        <div class="transfer-note">UPI transfer</div>
+      </div>
+    </div>
+
+    <div class="shot" id="proof">
+      <div class="proof-bloom"></div>
+      <h2 class="copy"><span class="line"><span>Two sources. <span class="tone">One match.</span></span></span></h2>
+      <svg class="path-art" aria-hidden="true" viewBox="0 0 1920 1080">
+        <path class="proof-base" d="M 489 572 C 555 572 574 544 628 544 M 1430 572 C 1364 572 1350 611 1288 611"/>
+        <path class="proof-progress" id="email-path" pathLength="1" d="M 489 572 C 555 572 574 544 628 544"/>
+        <path class="proof-progress" id="android-path" pathLength="1" d="M 1430 572 C 1364 572 1350 611 1288 611"/>
+        <circle class="proof-led" id="email-dot" r="8"/><circle class="proof-led" id="android-dot" r="8"/>
+      </svg>
+      <div class="card glass evidence email"><div class="evidence-head"><span class="evidence-icon"><svg class="ico"><use href="#icon-mail"/></svg></span><div><h2>Bank credit email</h2><p class="sub">Email evidence</p></div></div><div class="meta"><span>UTR •••• 4821</span><strong>₹1,250.00</strong></div><span class="match">✓ Matched</span></div>
+      <div class="card glass evidence android"><div class="evidence-head"><span class="evidence-icon"><svg class="ico"><use href="#icon-android"/></svg></span><div><h2>Android Companion</h2><p class="sub">Bank notification</p></div></div><div class="meta"><span>UTR •••• 4821</span><strong>₹1,250.00</strong></div><span class="match">✓ Matched</span></div>
+      <div class="card proof-order">
+        <div class="proof-top"><div><small>Payment request</small><strong>#NP-DEMO-024</strong></div><strong class="amount tabular">₹1,250.00</strong></div>
+        <div class="proof-status"><span class="status pending">Pending Payment</span><span class="status partial">Partial Success (1 Evidence)</span><span class="status success">Verified Success (Dual-Source)</span></div>
+        <div class="proof-rows">
+          <div class="proof-row"><span>Email evidence</span><span><em class="waiting">Awaiting</em><em class="matched">✓ Matched</em></span></div>
+          <div class="proof-row"><span>Android evidence</span><span><em class="waiting">Awaiting</em><em class="matched">✓ Matched</em></span></div>
+        </div>
+      </div>
+      <p class="proof-note">Verification uses matched credit evidence</p>
+    </div>
+
+    <div class="shot" id="dashboard">
+      <div class="floor-glow"></div>
+      <h2 class="copy"><span class="line"><span>Track every</span></span><span class="line tone"><span>payment</span></span></h2>
+      <div class="card dashboard">
+        <div class="dash-head"><div class="mini-brand"><span class="mark">NP</span>NexvraPay</div><span class="shop">Studio North</span></div>
+        <div class="dash-nav"><span>Overview</span><span>Analytics</span><span>Reconciliation</span><div class="tab-line"></div></div>
+        <div class="dash-view overview">
+          <h2>Payment Requests</h2>
+          <div class="overview-table">
+            <div class="table-line th"><span>Order</span><span>Amount</span><span>Status</span></div>
+            <div class="table-line focus-row"><strong>#NP-DEMO-024</strong><span>₹1,250.00</span><span class="status success">Verified Success (Dual-Source)</span></div>
+            <div class="table-line"><strong>#NP-DEMO-025</strong><span>₹840.00</span><span class="status pending">Pending Payment</span></div>
+            <div class="table-line"><strong>#NP-DEMO-026</strong><span>₹960.00</span><span class="status review">Reconciliation Required</span></div>
+          </div>
+        </div>
+        <div class="dash-view analytics">
+          <h2>Merchant Analytics &amp; Reports</h2>
+          <div class="dash-chart">
+            <div class="chart-heading"><strong>Daily Requests vs Verified Volume</strong><div class="chart-legend"><span class="key">Intent requested</span><span class="key good">Verified</span></div></div>
+            <div class="bars" aria-label="Simulated series for requested and verified volume">
+              <div class="bar-pair"><i class="bar" style="--bar:54%"></i><i class="bar ok" style="--bar:39%"></i><span>Mon</span></div>
+              <div class="bar-pair"><i class="bar" style="--bar:71%"></i><i class="bar ok" style="--bar:50%"></i><span>Tue</span></div>
+              <div class="bar-pair"><i class="bar" style="--bar:64%"></i><i class="bar ok" style="--bar:47%"></i><span>Wed</span></div>
+              <div class="bar-pair"><i class="bar" style="--bar:83%"></i><i class="bar ok" style="--bar:69%"></i><span>Thu</span></div>
+              <div class="bar-pair"><i class="bar" style="--bar:70%"></i><i class="bar ok" style="--bar:54%"></i><span>Fri</span></div>
+              <div class="bar-pair"><i class="bar" style="--bar:80%"></i><i class="bar ok" style="--bar:67%"></i><span>Sat</span></div>
+              <div class="bar-pair"><i class="bar" style="--bar:68%"></i><i class="bar ok" style="--bar:58%"></i><span>Sun</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="dash-view recon">
+          <h2>Reconciliation &amp; Exception Cases</h2>
+          <div class="case-table">
+            <div class="table-line th"><span>Order</span><span>Case type</span><span>Case status</span></div>
+            <div class="table-line exception-row"><strong>#NP-DEMO-026</strong><span>Late evidence</span><span class="status review">Open</span></div>
+          </div>
+          <p class="case-note">Evidence arrived after the payment window.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="shot" id="developer">
+      <div class="floor-glow"></div>
+      <h2 class="copy"><span class="line"><span>Integrate with</span></span><span class="line tone"><span>your stack</span></span></h2>
+      <div class="card developer">
+        <div class="dev-head"><div class="mini-brand"><span class="mark">NP</span>NexvraPay</div><span>Developer Portal</span></div>
+        <div class="dev-body">
+          <div class="dev-sidebar"><span>Overview</span><span class="active" id="nav-api">Payments API</span><span id="nav-hook">Webhooks &amp; HMAC</span></div>
+          <div class="dev-view dev-api">
+            <h2>Create a payment</h2>
+            <div class="route"><b>POST</b><span>/api/v1/payments</span></div>
+            <div class="codebox">{<br>  <span class="keyname">"orderId"</span>: <span class="value">"NP-DEMO-024"</span>,<br>  <span class="keyname">"amountPaise"</span>: <span class="value">125000</span><br>}</div>
+          </div>
+          <div class="dev-view dev-hook">
+            <h2>Signed webhook delivery</h2>
+            <div class="event"><span>payment.success</span><svg class="ico"><use href="#icon-bolt"/></svg></div>
+            <div class="codebox">{<br>  <span class="keyname">"event"</span>: <span class="value">"payment.success"</span>,<br>  <span class="keyname">"data"</span>: { <span class="keyname">"status"</span>: <span class="value">"SUCCESS"</span> }<br>}</div>
+            <div class="destination"><code>merchant.example/webhooks</code><span>✓ Delivered</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="shot" id="closing">
+      <div class="brand-light"></div><div class="brand-platform"></div>
+      <div class="brand-lock end-lock"><span class="mark">NP</span><span class="word-shell"><span class="word">NexvraPay</span></span></div>
+      <div class="end-rule"></div><a class="address" href="https://nexvrapay.online">nexvrapay.online</a>
+    </div>
+  </div>
+  <div class="vignette"></div><div class="grain"></div>
+  <div class="hud"><div class="mini-brand"><span class="mark">NP</span>NexvraPay</div><span class="demo-tag">Product demo · Simulated data</span></div>
+</div>
+<div id="load-state" role="status">Loading preview…</div>
+<div id="controls" hidden aria-label="Preview controls">
+  <button type="button" id="play">Pause</button>
+  <button type="button" id="restart">Restart</button>
+  <button type="button" id="mute" aria-pressed="false">Sound off</button>
+  <input id="scrub" type="range" min="0" max="2400" value="0" aria-label="Timeline frame">
+  <output id="clock" for="scrub">00.00 / 40 s</output>
+</div>
+<audio id="audio" preload="auto" src="assets/soundtrack.wav"></audio>
+</body>
+</html>

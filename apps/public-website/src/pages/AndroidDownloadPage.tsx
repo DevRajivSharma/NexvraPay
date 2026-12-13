@@ -34,7 +34,7 @@ const FALLBACK_METADATA: ReleaseMetadata = {
   sha256: '75164e31f37b471d14977026d248fee5919bd4dd9c0ae4e0e4712f7981d97478',
   certificateFingerprintSha256: 'c9240b7b9ce4a79dcc62ce821477f56026c74f136138b7581e16e219e47a34b2',
   releaseNotes: [
-    'Initial public release of the RGS Ledger Android Companion.',
+    'Initial public release of the NexvraPay Android Companion.',
     'Native Kotlin NotificationListenerService integration for bank credit notification capture.',
     'Offline encrypted SQLite persistence with WorkManager automated background synchronization.',
     'Secure 8-character rotating device pairing mechanism.',
@@ -98,10 +98,10 @@ export const AndroidDownloadPage: React.FC<AndroidDownloadPageProps> = ({ onNavi
               <span>●</span> Official Release v{metadata.versionName}
             </div>
             <h1 style={{ fontSize: '36px', fontWeight: 800, margin: '0 0 16px 0', lineHeight: 1.2 }}>
-              RGS Ledger Android Companion
+              NexvraPay Android Companion
             </h1>
             <p style={{ fontSize: '16px', color: '#CBD5E1', lineHeight: 1.6, margin: '0 0 24px 0' }}>
-              The essential companion application for RGS Ledger merchants. Installs directly on your merchant Android phone or counter terminal to capture bank credit push notifications in real time for dual-source payment evidence matching.
+              The essential companion application for NexvraPay merchants. Installs directly on your merchant Android phone or counter terminal to capture bank credit push notifications in real time for dual-source payment evidence matching.
             </p>
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', alignItems: 'center' }}>
@@ -168,7 +168,7 @@ export const AndroidDownloadPage: React.FC<AndroidDownloadPageProps> = ({ onNavi
               Dual-Source Verification
             </div>
             <p style={{ fontSize: '13px', color: '#CBD5E1', lineHeight: 1.5, margin: 0 }}>
-              Under RGS Ledger's policy, a UPI payment request reaches <strong style={{ color: '#4ADE80' }}>SUCCESS</strong> only when both Bank Email and Android Companion evidence match the same underlying UTR and transaction.
+              Under NexvraPay's policy, a UPI payment request reaches <strong style={{ color: '#4ADE80' }}>SUCCESS</strong> only when both Bank Email and Android Companion evidence match the same underlying UTR and transaction.
             </p>
           </div>
         </div>
@@ -180,7 +180,7 @@ export const AndroidDownloadPage: React.FC<AndroidDownloadPageProps> = ({ onNavi
           Why Do Merchants Need the Android Companion?
         </h2>
         <p style={{ fontSize: '15px', color: '#4B5563', lineHeight: 1.6, margin: '0 0 24px 0' }}>
-          RGS Ledger is a zero-custody fintech platform. Money sent by customers scanning your UPI QR codes moves directly into your existing bank account without passing through our servers. To confirm payments authoritatively without relying on risky bank scraping, RGS Ledger correlates two independent streams of evidence:
+          NexvraPay is a zero-custody fintech platform. Money sent by customers scanning your UPI QR codes moves directly into your existing bank account without passing through our servers. To confirm payments authoritatively without relying on risky bank scraping, NexvraPay correlates two independent streams of evidence:
         </p>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '20px' }}>
@@ -280,7 +280,7 @@ export const AndroidDownloadPage: React.FC<AndroidDownloadPageProps> = ({ onNavi
             {
               step: 1,
               title: 'Open Website on Android Phone',
-              desc: 'Open Google Chrome or any browser on your Android device and visit the RGS Ledger website.'
+              desc: 'Open Google Chrome or any browser on your Android device and visit the NexvraPay website.'
             },
             {
               step: 2,
@@ -304,13 +304,13 @@ export const AndroidDownloadPage: React.FC<AndroidDownloadPageProps> = ({ onNavi
             },
             {
               step: 6,
-              title: 'Open RGS Ledger Companion',
-              desc: 'Tap "Open" from the installer or launch the RGS Companion icon on your home screen or app drawer.'
+              title: 'Open NexvraPay Companion',
+              desc: 'Tap "Open" from the installer or launch the NexvraPay Companion icon on your home screen or app drawer.'
             },
             {
               step: 7,
               title: 'Grant Notification Access (Crucial)',
-              desc: 'The app will prompt you that Notification Access is required. Tap "Open Settings", locate "RGS Payment Evidence Listener", and turn the toggle ON.'
+              desc: 'The app will prompt you that Notification Access is required. Tap "Open Settings", locate "NexvraPayment Evidence Listener", and turn the toggle ON.'
             },
             {
               step: 8,
@@ -368,7 +368,7 @@ export const AndroidDownloadPage: React.FC<AndroidDownloadPageProps> = ({ onNavi
           <li>Your existing paired device token, merchant association, and queued notifications are preserved untouched.</li>
         </ul>
         <div style={{ background: '#FEF3C7', border: '1px solid #FDE68A', borderRadius: '8px', padding: '14px', fontSize: '13px', color: '#92400E' }}>
-          ⚠️ <strong>Explicit User Installation:</strong> For security and privacy, RGS Ledger never performs silent or forced background APK updates. All updates require merchant consent.
+          ⚠️ <strong>Explicit User Installation:</strong> For security and privacy, NexvraPay never performs silent or forced background APK updates. All updates require merchant consent.
         </div>
       </div>
 
@@ -379,7 +379,7 @@ export const AndroidDownloadPage: React.FC<AndroidDownloadPageProps> = ({ onNavi
         </h3>
         <ul style={{ paddingLeft: '20px', fontSize: '13px', color: '#78350F', lineHeight: 1.6, margin: 0 }}>
           <li style={{ marginBottom: '8px' }}>
-            <strong>Why Android displays an "Unknown Source" warning:</strong> This application is distributed directly by RGS Ledger as an official enterprise APK for verified merchants, rather than through the Google Play Store. We do not claim Google Play Protect certification.
+            <strong>Why Android displays an "Unknown Source" warning:</strong> This application is distributed directly by NexvraPay as an official enterprise APK for verified merchants, rather than through the Google Play Store. We do not claim Google Play Protect certification.
           </li>
           <li style={{ marginBottom: '8px' }}>
             <strong>Strict Scope of Notification Access:</strong> The companion app strictly inspects notifications originating from authorized banking and UPI applications to parse credit alerts. It never reads personal chats, private emails, or unauthorized apps.
@@ -430,7 +430,7 @@ sha256sum rgs-companion-release.apk`}
               What happens if the merchant device loses internet connection?
             </h4>
             <p style={{ fontSize: '14px', color: '#4B5563', lineHeight: 1.5, margin: 0 }}>
-              Incoming banking notifications are saved immediately to an encrypted offline SQLite database on the device. Android's native <code>WorkManager</code> automatically synchronizes all queued items with the RGS Ledger API as soon as cellular or Wi-Fi connectivity is restored.
+              Incoming banking notifications are saved immediately to an encrypted offline SQLite database on the device. Android's native <code>WorkManager</code> automatically synchronizes all queued items with the NexvraPay API as soon as cellular or Wi-Fi connectivity is restored.
             </p>
           </div>
 

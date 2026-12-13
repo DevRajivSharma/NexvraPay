@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultWebhookService } from './webhook.service.js';
-import { isValidWebhookUrl } from '@rgs-ledger/validation';
+import { isValidWebhookUrl } from '@nexvrapay/validation';
 
 describe('Phase 3A: Webhooks Engine & Cryptographic Signatures', () => {
   const secret = 'whsec_test_secret_99482818471928471928471';

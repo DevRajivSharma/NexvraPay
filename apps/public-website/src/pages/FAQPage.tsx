@@ -9,20 +9,20 @@ export const FAQPage: React.FC<FAQPageProps> = ({ onNavigate }) => {
 
   const faqs = [
     {
-      q: 'What is RGS Ledger?',
-      a: 'RGS Ledger is a non-custodial UPI payment collection and dual-source credit-alert evidence matching platform. It generates dynamic UPI QR codes and reconciles incoming bank credit alerts to verify payments without holding funds.'
+      q: 'What is NexvraPay?',
+      a: 'NexvraPay is a non-custodial UPI payment collection and dual-source credit-alert evidence matching platform. It generates dynamic UPI QR codes and reconciles incoming bank credit alerts to verify payments without holding funds.'
     },
     {
-      q: 'Is RGS Ledger a traditional payment gateway?',
-      a: 'No. Traditional payment gateways hold customer funds in escrow, route through aggregator settlement accounts, and deduct 1.5%–3% processing fees. RGS Ledger is pure software: customers pay directly to your own UPI ID, settling instantly into your bank account.'
+      q: 'Is NexvraPay a traditional payment gateway?',
+      a: 'No. Traditional payment gateways hold customer funds in escrow, route through aggregator settlement accounts, and deduct 1.5%–3% processing fees. NexvraPay is pure software: customers pay directly to your own UPI ID, settling instantly into your bank account.'
     },
     {
-      q: 'Does RGS Ledger hold customer or merchant money?',
-      a: 'Never. RGS Ledger has no custody of funds, maintains no wallets or stored balances, and does not perform fund transfers or settlement. Money moves directly on UPI banking rails between the customer and your bank account.'
+      q: 'Does NexvraPay hold customer or merchant money?',
+      a: 'Never. NexvraPay has no custody of funds, maintains no wallets or stored balances, and does not perform fund transfers or settlement. Money moves directly on UPI banking rails between the customer and your bank account.'
     },
     {
-      q: 'Does RGS Ledger support cards or netbanking?',
-      a: 'No. RGS Ledger is built exclusively for the NPCI Unified Payments Interface (UPI) rail. We deliberately do not process credit cards, debit cards, or netbanking gateways.'
+      q: 'Does NexvraPay support cards or netbanking?',
+      a: 'No. NexvraPay is built exclusively for the NPCI Unified Payments Interface (UPI) rail. We deliberately do not process credit cards, debit cards, or netbanking gateways.'
     },
     {
       q: 'How does UPI QR generation work?',
@@ -42,7 +42,7 @@ export const FAQPage: React.FC<FAQPageProps> = ({ onNavigate }) => {
     },
     {
       q: 'Can I use Gmail?',
-      a: 'Yes. You can connect your merchant Gmail account via official Google OAuth with restricted read-only access. RGS Ledger parses bank credit emails using your merchant-approved templates.'
+      a: 'Yes. You can connect your merchant Gmail account via official Google OAuth with restricted read-only access. NexvraPay parses bank credit emails using your merchant-approved templates.'
     },
     {
       q: 'Can I use Outlook / Microsoft 365?',
@@ -50,7 +50,7 @@ export const FAQPage: React.FC<FAQPageProps> = ({ onNavigate }) => {
     },
     {
       q: 'Why is the Android companion app required?',
-      a: 'The companion app runs a native Kotlin NotificationListenerService on your business Android phone. It captures push notifications broadcast by your banking apps in real time, encrypts them, and syncs them to RGS Ledger.'
+      a: 'The companion app runs a native Kotlin NotificationListenerService on your business Android phone. It captures push notifications broadcast by your banking apps in real time, encrypts them, and syncs them to NexvraPay.'
     },
     {
       q: 'Does iOS support automatic banking notification capture?',
@@ -65,20 +65,20 @@ export const FAQPage: React.FC<FAQPageProps> = ({ onNavigate }) => {
       a: 'If incoming evidence sources report conflicting UTRs, differing amounts, or mismatched account suffixes, the payment transitions to REVIEW_REQUIRED and an exception case is generated for merchant review.'
     },
     {
-      q: 'Can I use RGS Ledger without an Android device?',
+      q: 'Can I use NexvraPay without an Android device?',
       a: 'You can create QR codes and ingest email evidence without Android, but payments will only reach PARTIAL_SUCCESS under our dual-source rules. For automated SUCCESS transitions, an Android companion device is required.'
     },
     {
-      q: 'Does RGS Ledger connect directly to bank core APIs?',
-      a: 'No. RGS Ledger does not connect to bank APIs, does not scrape online banking netbanking credentials, and does not claim bank-authoritative confirmation. We parse merchant-authorized credit alerts.'
+      q: 'Does NexvraPay connect directly to bank core APIs?',
+      a: 'No. NexvraPay does not connect to bank APIs, does not scrape online banking netbanking credentials, and does not claim bank-authoritative confirmation. We parse merchant-authorized credit alerts.'
     },
     {
       q: 'Can I integrate through APIs and SDKs?',
-      a: 'Yes. We provide full REST APIs, API key management, sandbox environments, an official Node.js SDK (`@rgs-ledger/sdk`), and HMAC-signed webhook dispatches.'
+      a: 'Yes. We provide full REST APIs, API key management, sandbox environments, an official Node.js SDK (`@nexvrapay/sdk`), and HMAC-signed webhook dispatches.'
     },
     {
-      q: 'Is RGS Ledger suitable for production-critical payment processing?',
-      a: 'RGS Ledger is in Public Beta. It is ideal for merchants and developers wanting direct non-custodial UPI payment collection without aggregator percentage cuts, provided they maintain an active Gmail connection and paired Android companion device.'
+      q: 'Is NexvraPay suitable for production-critical payment processing?',
+      a: 'NexvraPay is in Public Beta. It is ideal for merchants and developers wanting direct non-custodial UPI payment collection without aggregator percentage cuts, provided they maintain an active Gmail connection and paired Android companion device.'
     }
   ];
 
@@ -93,7 +93,7 @@ export const FAQPage: React.FC<FAQPageProps> = ({ onNavigate }) => {
           Frequently Asked Questions
         </h1>
         <p style={{ fontSize: '16px', lineHeight: 1.6, color: '#4B5563', margin: 0 }}>
-          Honest, precise answers to how RGS Ledger functions, its requirements, and its architectural boundaries.
+          Honest, precise answers to how NexvraPay functions, its requirements, and its architectural boundaries.
         </p>
       </div>
 

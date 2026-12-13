@@ -7,8 +7,8 @@ import {
   UpiConfigSchema,
   CreateMerchantBankAccountSchema,
   normalizeAccountIdentifier
-} from '@rgs-ledger/validation';
-import { ApiResponse } from '@rgs-ledger/api-contracts';
+} from '@nexvrapay/validation';
+import { ApiResponse } from '@nexvrapay/api-contracts';
 import { merchantAnalyticsRouter } from './merchant-analytics.router.js';
 import { merchantOnboardingRouter } from './merchant-onboarding.router.js';
 

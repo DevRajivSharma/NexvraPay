@@ -1,4 +1,4 @@
-# RGS Ledger Companion Proguard Rules
+# NexvraPay Companion Proguard Rules
 -keepattributes *Annotation*
 -keepclassmembers class * {
     @androidx.room.* *;

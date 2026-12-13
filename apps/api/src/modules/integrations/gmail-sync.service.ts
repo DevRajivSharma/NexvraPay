@@ -1,4 +1,4 @@
-import { EvidenceProvider, EvidenceStatus, TransactionType } from '@rgs-ledger/shared-types';
+import { EvidenceProvider, EvidenceStatus, TransactionType } from '@nexvrapay/shared-types';
 import {
   MerchantIntegrationModel,
   PaymentEvidenceModel,

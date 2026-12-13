@@ -3,17 +3,17 @@
   "redirects": [
     {
       "source": "/login",
-      "destination": "https://app.rgsledger.rajivsharma.online/login",
+      "destination": "https://app.nexvrapay.online/login",
       "permanent": false
     },
     {
       "source": "/signup",
-      "destination": "https://app.rgsledger.rajivsharma.online/signup",
+      "destination": "https://app.nexvrapay.online/signup",
       "permanent": false
     },
     {
       "source": "/register",
-      "destination": "https://app.rgsledger.rajivsharma.online/signup",
+      "destination": "https://app.nexvrapay.online/signup",
       "permanent": false
     }
   ],

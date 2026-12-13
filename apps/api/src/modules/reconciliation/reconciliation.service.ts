@@ -6,7 +6,7 @@ import {
   EvidenceStatus,
   EvidenceChannel,
   WebhookEventType
-} from '@rgs-ledger/shared-types';
+} from '@nexvrapay/shared-types';
 import {
   ReconciliationCaseModel,
   PaymentRequestModel,

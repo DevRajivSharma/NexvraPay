@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { getDatabaseState } from '../../database/connection.js';
-import { HealthResponse } from '@rgs-ledger/api-contracts';
+import { HealthResponse } from '@nexvrapay/api-contracts';
 import { workerHeartbeat } from '../background-jobs/index.js';
 
 const router = Router();

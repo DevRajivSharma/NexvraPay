@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   EvidenceProvider,
   EvidenceStatus
-} from '@rgs-ledger/shared-types';
+} from '@nexvrapay/shared-types';
 import { EvidenceSecurity } from './evidence-security.js';
 import {
   EvidenceIngestionService,

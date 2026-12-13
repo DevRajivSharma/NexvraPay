@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { NonCustodialDisclosureBanner, StatusBadge } from '@rgs-ledger/ui';
-import { PaymentStatus } from '@rgs-ledger/shared-types';
+import { NonCustodialDisclosureBanner, StatusBadge } from '@nexvrapay/ui';
+import { PaymentStatus } from '@nexvrapay/shared-types';
 import {
   PlatformOverviewMetricsDto,
   AdminMerchantSummaryDto,
@@ -8,7 +8,7 @@ import {
   AdminTransactionDto,
   AdminReconciliationCaseDto,
   PlatformConfigDto
-} from '@rgs-ledger/api-contracts';
+} from '@nexvrapay/api-contracts';
 
 const API_BASE = (import.meta as any).env?.VITE_API_URL || 'http://localhost:4000';
 
@@ -421,7 +421,7 @@ export default function App() {
               Platform Operations
             </span>
             <h1 style={{ fontSize: '22px', fontWeight: 800, color: '#111827', marginTop: '12px', letterSpacing: '-0.02em' }}>
-              RGS Ledger Admin Console
+              NexvraPay Admin Console
             </h1>
             <p style={{ fontSize: '13px', color: '#6B7280', marginTop: '4px' }}>
               Restricted to platform systems administrators
@@ -460,7 +460,7 @@ export default function App() {
                   required
                   value={loginEmail}
                   onChange={(e) => setLoginEmail(e.target.value)}
-                  placeholder="admin@rgsledger.internal"
+                  placeholder="admin@nexvrapay.internal"
                   style={{ width: '100%', boxSizing: 'border-box', padding: '9px 12px', borderRadius: '6px', border: '1px solid #D1D5DB', fontSize: '14px' }}
                 />
               </div>
@@ -512,7 +512,7 @@ export default function App() {
                   required
                   value={loginEmail}
                   onChange={(e) => setLoginEmail(e.target.value)}
-                  placeholder="admin@rgsledger.internal"
+                  placeholder="admin@nexvrapay.internal"
                   style={{ width: '100%', boxSizing: 'border-box', padding: '9px 12px', borderRadius: '6px', border: '1px solid #D1D5DB', fontSize: '14px' }}
                 />
               </div>
@@ -586,7 +586,7 @@ export default function App() {
         <div style={{ maxWidth: '1400px', margin: '0 auto', height: '64px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
             <div style={{ fontWeight: 800, fontSize: '18px', letterSpacing: '-0.02em', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ color: '#6366F1' }}>RGS Ledger</span>
+              <span style={{ color: '#6366F1' }}>NexvraPay</span>
               <span style={{ fontSize: '12px', fontWeight: 600, background: '#312E81', color: '#C7D2FE', padding: '2px 8px', borderRadius: '4px' }}>
                 SYSTEM ADMIN
               </span>
@@ -668,7 +668,7 @@ export default function App() {
               <div style={{ display: 'flex', gap: '12px' }}>
                 <span style={{ fontSize: '18px' }}>ℹ️</span>
                 <div style={{ fontSize: '13px', color: '#1E40AF', lineHeight: '1.5' }}>
-                  <strong>Financial & Architecture Disclosure:</strong> RGS Ledger is a non-custodial evidence-matching platform. Total payment request value represents customer QR payment intent. Only value in <strong>SUCCESS</strong> status satisfies the independent dual-source verification policy (Email + Android companion push notification).
+                  <strong>Financial & Architecture Disclosure:</strong> NexvraPay is a non-custodial evidence-matching platform. Total payment request value represents customer QR payment intent. Only value in <strong>SUCCESS</strong> status satisfies the independent dual-source verification policy (Email + Android companion push notification).
                 </div>
               </div>
             </div>

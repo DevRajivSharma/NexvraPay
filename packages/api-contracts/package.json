@@ -1,13 +1,13 @@
 {
-  "name": "@rgs-ledger/api-contracts",
+  "name": "@nexvrapay/api-contracts",
   "version": "0.1.0",
-  "description": "Standardized REST API contract interfaces and DTOs for RGS Ledger",
+  "description": "Standardized REST API contract interfaces and DTOs for NexvraPay",
   "type": "module",
   "main": "src/index.ts",
   "types": "src/index.ts",
   "private": true,
   "dependencies": {
-    "@rgs-ledger/shared-types": "*"
+    "@nexvrapay/shared-types": "*"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

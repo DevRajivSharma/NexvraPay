@@ -1,14 +1,14 @@
 {
-  "name": "@rgs-ledger/sdk",
+  "name": "@nexvrapay/sdk",
   "version": "0.1.0",
-  "description": "Typed Node.js client SDK for RGS Ledger UPI payment collection and evidence matching",
+  "description": "Typed Node.js client SDK for NexvraPay UPI payment collection and evidence matching",
   "type": "module",
   "main": "src/index.ts",
   "types": "src/index.ts",
   "private": true,
   "dependencies": {
-    "@rgs-ledger/api-contracts": "*",
-    "@rgs-ledger/shared-types": "*"
+    "@nexvrapay/api-contracts": "*",
+    "@nexvrapay/shared-types": "*"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

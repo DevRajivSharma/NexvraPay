@@ -8,7 +8,7 @@ import {
   ReactivateTemplateSchema,
   ArchiveTemplateSchema,
   CreateTemplateVersionSchema
-} from '@rgs-ledger/validation';
+} from '@nexvrapay/validation';
 import { defaultTemplateManager } from './template-manager.js';
 
 export * from './template-manager.js';

@@ -1,5 +1,5 @@
 import React from 'react';
-import { PaymentStatus } from '@rgs-ledger/shared-types';
+import { PaymentStatus } from '@nexvrapay/shared-types';
 
 /**
  * Visual badge for Payment Status
@@ -66,8 +66,8 @@ export const NonCustodialDisclosureBanner: React.FC<{ className?: string }> = ({
     >
       <p className="font-semibold mb-1">Fintech Architecture Notice:</p>
       <p>
-        RGS Ledger is a non-custodial UPI payment evidence matching platform. Funds transfer directly
-        from the payer to the merchant&apos;s configured UPI ID. RGS Ledger does not hold funds, maintain wallets,
+        NexvraPay is a non-custodial UPI payment evidence matching platform. Funds transfer directly
+        from the payer to the merchant&apos;s configured UPI ID. NexvraPay does not hold funds, maintain wallets,
         or provide bank settlement. &apos;SUCCESS&apos; indicates that dual-source evidence policy rules were fulfilled,
         not a direct bank-authoritative confirmation.
       </p>

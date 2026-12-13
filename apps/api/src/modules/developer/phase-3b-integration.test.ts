@@ -1,10 +1,10 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'crypto';
-import { CreateApiKeySchema, CreatePaymentLinkSchema, InitiateLinkPaymentSchema, isPrivateOrReservedIp, isValidWebhookUrl } from '@rgs-ledger/validation';
+import { CreateApiKeySchema, CreatePaymentLinkSchema, InitiateLinkPaymentSchema, isPrivateOrReservedIp, isValidWebhookUrl } from '@nexvrapay/validation';
 import { defaultWebhookService } from '../webhooks/webhook.service.js';
-import { RgsLedgerClient, AuthenticationError, ValidationError, ForbiddenError, NotFoundError } from '@rgs-ledger/sdk';
-import { PaymentLinkStatus } from '@rgs-ledger/shared-types';
+import { RgsLedgerClient, AuthenticationError, ValidationError, ForbiddenError, NotFoundError } from '@nexvrapay/sdk';
+import { PaymentLinkStatus } from '@nexvrapay/shared-types';
 
 describe('Phase 3B: End-to-End Developer API & Integration Test Suite', () => {
   const mockMerchantId = '674b0c7410f9b329c011e4a1';

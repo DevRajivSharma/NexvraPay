@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
-import { ContactSubmissionSchema } from '@rgs-ledger/validation';
+import { ContactSubmissionSchema } from '@nexvrapay/validation';
 
 describe('Phase 4B: Public Contact & Inquiries Validation', () => {
   it('validates legitimate contact submission payload', () => {

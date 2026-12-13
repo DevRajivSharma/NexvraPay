@@ -1,8 +1,8 @@
 {
-  "name": "@rgs-ledger/scheduler-worker",
+  "name": "@nexvrapay/scheduler-worker",
   "version": "0.1.0",
   "private": true,
-  "description": "Cloudflare Worker Cron Scheduler for dispatching periodic background tasks to RGS Ledger API",
+  "description": "Cloudflare Worker Cron Scheduler for dispatching periodic background tasks to NexvraPay API",
   "main": "src/index.ts",
   "scripts": {
     "deploy": "wrangler deploy"

@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
 import mongoose from 'mongoose';
-import { PaymentStatus, EvidenceChannel, EvidenceStatus, EvidenceProvider } from '@rgs-ledger/shared-types';
+import { PaymentStatus, EvidenceChannel, EvidenceStatus, EvidenceProvider } from '@nexvrapay/shared-types';
 import {
   MerchantAnalyticsService,
   IMerchantAnalyticsRepository,

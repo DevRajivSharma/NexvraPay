@@ -7,8 +7,8 @@ import {
   WebhookEventModel,
   WebhookDeliveryModel
 } from '../../database/models.js';
-import { WebhookEventType } from '@rgs-ledger/shared-types';
-import { isPrivateOrReservedIp } from '@rgs-ledger/validation';
+import { WebhookEventType } from '@nexvrapay/shared-types';
+import { isPrivateOrReservedIp } from '@nexvrapay/validation';
 import { config } from '../../config/index.js';
 import { platformConfigService } from '../admin/platform-config.service.js';
 
@@ -182,7 +182,7 @@ export class WebhookService {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'User-Agent': 'RGS-Ledger-Webhooks/1.0',
+            'User-Agent': 'NexvraPay-Webhooks/1.0',
             'X-RGS-Signature': signatureHeader,
             'X-RGS-Event': eventType,
             'X-RGS-Delivery-Attempt': attempt.toString(),
@@ -549,7 +549,7 @@ export class WebhookService {
       merchantId,
       eventType: 'test.ping',
       payload: {
-        message: 'This is a test notification from RGS Ledger',
+        message: 'This is a test notification from NexvraPay',
         endpointId: endpoint._id.toString(),
         sentAt: new Date().toISOString()
       },

@@ -1,7 +1,7 @@
 import path from 'node:path';
 import fs from 'node:fs';
 import dotenv from 'dotenv';
-import { EnvironmentSchema, ValidatedEnvironment } from '@rgs-ledger/validation';
+import { EnvironmentSchema, ValidatedEnvironment } from '@nexvrapay/validation';
 
 // Resolve .env from process.cwd() or monorepo root if running inside workspace
 const cwdEnv = path.resolve(process.cwd(), '.env');

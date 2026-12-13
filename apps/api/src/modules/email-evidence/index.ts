@@ -1,6 +1,6 @@
 import { Router, Response } from 'express';
 import { requireAuth, AuthenticatedRequest } from '../../middleware/auth.js';
-import { EvidenceProvider } from '@rgs-ledger/shared-types';
+import { EvidenceProvider } from '@nexvrapay/shared-types';
 import { EvidenceIngestionService } from '../evidence/evidence-ingestion.service.js';
 
 const router = Router();

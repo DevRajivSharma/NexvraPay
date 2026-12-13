@@ -1,5 +1,5 @@
 /**
- * Payment lifecycle statuses as defined in RGS Ledger Dual-Source Architecture.
+ * Payment lifecycle statuses as defined in NexvraPay Dual-Source Architecture.
  */
 export enum PaymentStatus {
   /** Initial state: QR created, awaiting payment and incoming evidence */

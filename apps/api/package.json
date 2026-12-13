@@ -1,5 +1,5 @@
 {
-  "name": "@rgs-ledger/api",
+  "name": "@nexvrapay/api",
   "version": "0.1.0",
   "description": "RGS Ledger Core Express API backend service",
   "type": "module",
@@ -14,10 +14,10 @@
     "test": "node --test src/**/*.test.ts"
   },
   "dependencies": {
-    "@rgs-ledger/api-contracts": "*",
-    "@rgs-ledger/shared-types": "*",
-    "@rgs-ledger/upi-adapter": "*",
-    "@rgs-ledger/validation": "*",
+    "@nexvrapay/api-contracts": "*",
+    "@nexvrapay/shared-types": "*",
+    "@nexvrapay/upi-adapter": "*",
+    "@nexvrapay/validation": "*",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "esbuild": "^0.28.2",

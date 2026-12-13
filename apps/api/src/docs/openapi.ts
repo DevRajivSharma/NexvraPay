@@ -1,20 +1,20 @@
 /**
- * Complete OpenAPI 3.0.3 Specification for RGS Ledger API
+ * Complete OpenAPI 3.0.3 Specification for NexvraPay API
  */
 export const openApiSpec = {
   openapi: '3.0.3',
   info: {
-    title: 'RGS Ledger Developer API',
+    title: 'NexvraPay Developer API',
     version: '1.0.0',
-    description: `Production-oriented UPI QR payment evidence and verification platform.
+    description: `Production-oriented non-custodial UPI QR payment initiation, evidence-based verification and merchant management platform.
 
 ### Core Philosophy
-- **Non-Custodial**: Money flows directly from the payer's UPI application (GPay, PhonePe, Paytm, BHIM) to the merchant's bank account via standard NPCI UPI rails. RGS Ledger does not hold customer funds or maintain merchant wallets.
+- **Non-Custodial**: Money flows directly from the payer's UPI application (GPay, PhonePe, Paytm, BHIM) to the merchant's bank account via standard NPCI UPI rails. NexvraPay does not hold customer funds or maintain merchant wallets.
 - **Dual-Source Evidence**: Payment \`SUCCESS\` signifies that both independent evidence channels (**Email bank alert** + **Android Companion in-device push notification**) have verified the same underlying bank transaction (UTR) and payment request.
 - **Strict Tenant Isolation**: All resources are strictly scoped by \`merchantId\`. Cross-tenant access is forbidden.`,
     contact: {
-      name: 'RGS Ledger Developer Support',
-      email: 'support@rgsledger.com'
+      name: 'NexvraPay Developer Support',
+      email: 'support@nexvrapay.online'
     }
   },
   servers: [
@@ -23,7 +23,7 @@ export const openApiSpec = {
       description: 'Local Development Server'
     },
     {
-      url: 'https://api.rgsledger.com/api/v1',
+      url: 'https://api.nexvrapay.online/api/v1',
       description: 'Production API Rail'
     }
   ],

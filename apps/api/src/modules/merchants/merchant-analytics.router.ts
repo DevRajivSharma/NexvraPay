@@ -3,7 +3,7 @@ import { requireAuth, AuthenticatedRequest } from '../../middleware/auth.js';
 import {
   MerchantAnalyticsFilterSchema,
   MerchantReportExportSchema
-} from '@rgs-ledger/validation';
+} from '@nexvrapay/validation';
 import { merchantAnalyticsService } from './merchant-analytics.service.js';
 
 export const merchantAnalyticsRouter = Router();

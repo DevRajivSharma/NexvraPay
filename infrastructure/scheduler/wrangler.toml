@@ -1,4 +1,4 @@
-name = "rgs-ledger-scheduler"
+name = "nexvrapay-scheduler"
 main = "src/index.ts"
 compatibility_date = "2024-11-01"
 
@@ -6,4 +6,4 @@ compatibility_date = "2024-11-01"
 crons = ["* * * * *"] # Runs every minute to dispatch background job lease triggers
 
 [vars]
-API_DISPATCH_URL = "https://api.rgsledger.com/api/v1/background-jobs/dispatch"
+API_DISPATCH_URL = "https://api.nexvrapay.online/api/v1/background-jobs/dispatch"

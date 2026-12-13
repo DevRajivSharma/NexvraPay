@@ -8,7 +8,7 @@ import {
   findMerchantByIdDefensive,
   flexibleIdQuery
 } from '../../database/models.js';
-import { MerchantOnboardingStatusDto } from '@rgs-ledger/api-contracts';
+import { MerchantOnboardingStatusDto } from '@nexvrapay/api-contracts';
 
 export interface IMerchantOnboardingRepository {
   findMerchant(merchantId: string): Promise<any>;

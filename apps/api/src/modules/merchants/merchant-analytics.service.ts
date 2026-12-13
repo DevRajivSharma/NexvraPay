@@ -3,12 +3,12 @@ import {
   PaymentStatus,
   EvidenceChannel,
   EvidenceStatus
-} from '@rgs-ledger/shared-types';
+} from '@nexvrapay/shared-types';
 import {
   MerchantAnalyticsSummaryDto,
   MerchantAnalyticsTimeseriesDto,
   MerchantAnalyticsTimeseriesItemDto
-} from '@rgs-ledger/api-contracts';
+} from '@nexvrapay/api-contracts';
 import {
   PaymentRequestModel,
   PaymentEvidenceModel,

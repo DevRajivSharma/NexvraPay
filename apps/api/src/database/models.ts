@@ -10,7 +10,7 @@ import {
   ReconciliationCaseType,
   ReconciliationCaseSeverity,
   ReconciliationCaseStatus
-} from '@rgs-ledger/shared-types';
+} from '@nexvrapay/shared-types';
 
 /**
  * 1. Users Schema

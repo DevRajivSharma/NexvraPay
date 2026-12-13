@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'crypto';
-import { CreateApiKeySchema } from '@rgs-ledger/validation';
+import { CreateApiKeySchema } from '@nexvrapay/validation';
 
 describe('Phase 3A: Developer API Keys & Credentials', () => {
   it('validates API key creation schema for Production and Sandbox', () => {

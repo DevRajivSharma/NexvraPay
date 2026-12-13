@@ -6,7 +6,7 @@ import {
   TemplateLifecycleStatus,
   EvidenceChannel,
   EvidenceProvider
-} from '@rgs-ledger/shared-types';
+} from '@nexvrapay/shared-types';
 import { BankEmailCandidateFilter } from './bank-email-filter.js';
 import { TemplateManager, ITemplateRepository } from '../templates/template-manager.js';
 import { EvidenceSecurity } from '../evidence/evidence-security.js';

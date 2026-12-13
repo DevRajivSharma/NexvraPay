@@ -35,7 +35,7 @@ export const ContactPage: React.FC = () => {
 
       setFeedback({
         type: 'success',
-        message: 'Thank you for contacting RGS Ledger. Your message has been received by our engineering and support team.'
+        message: 'Thank you for contacting NexvraPay. Your message has been received by our engineering and support team.'
       });
       setName('');
       setEmail('');

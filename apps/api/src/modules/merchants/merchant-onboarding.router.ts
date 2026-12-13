@@ -1,6 +1,6 @@
 import { Router, Response, NextFunction } from 'express';
 import { requireAuth, AuthenticatedRequest } from '../../middleware/auth.js';
-import { UpdateOnboardingStepSchema } from '@rgs-ledger/validation';
+import { UpdateOnboardingStepSchema } from '@nexvrapay/validation';
 import { merchantOnboardingService } from './merchant-onboarding.service.js';
 
 export const merchantOnboardingRouter = Router();

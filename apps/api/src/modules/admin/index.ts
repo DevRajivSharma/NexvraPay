@@ -29,9 +29,9 @@ import {
   ReactivateMerchantSchema,
   UpdatePlatformConfigSchema,
   AdminResolveReconciliationSchema
-} from '@rgs-ledger/validation';
-import { ApiResponse, PlatformOverviewMetricsDto } from '@rgs-ledger/api-contracts';
-import { PaymentStatus } from '@rgs-ledger/shared-types';
+} from '@nexvrapay/validation';
+import { ApiResponse, PlatformOverviewMetricsDto } from '@nexvrapay/api-contracts';
+import { PaymentStatus } from '@nexvrapay/shared-types';
 
 const router = Router();
 

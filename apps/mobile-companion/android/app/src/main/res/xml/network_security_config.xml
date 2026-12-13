@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-    <!-- Production Network Security Configuration for RGS Companion -->
+    <!-- Production Network Security Configuration for NexvraPay Companion -->
     <!-- Enforces strict HTTPS TLS certificate verification against system CA trust store -->
     <!-- Disallows cleartext HTTP in release builds -->
     <base-config cleartextTrafficPermitted="false">
@@ -10,6 +10,7 @@
     </base-config>
 
     <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">api.nexvrapay.online</domain>
         <domain includeSubdomains="true">api.rgsledger.rajivsharma.online</domain>
         <trust-anchors>
             <certificates src="system" />

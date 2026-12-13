@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { StatusBadge, NonCustodialDisclosureBanner } from '@rgs-ledger/ui';
-import { PaymentStatus } from '@rgs-ledger/shared-types';
-import { PublicCheckoutDetails, PublicPaymentLinkDetails, ApiResponse } from '@rgs-ledger/api-contracts';
+import { StatusBadge, NonCustodialDisclosureBanner } from '@nexvrapay/ui';
+import { PaymentStatus } from '@nexvrapay/shared-types';
+import { PublicCheckoutDetails, PublicPaymentLinkDetails, ApiResponse } from '@nexvrapay/api-contracts';
 
 const API_BASE = (import.meta as any).env?.VITE_API_URL || '';
 
@@ -190,7 +190,7 @@ export default function App() {
       {/* Manual lookup if neither sessionRef nor linkRef is present */}
       {!sessionRef && !linkRef && (
         <div style={{ background: '#FFFFFF', padding: '24px', borderRadius: '12px', border: '1px solid #E5E7EB', boxShadow: '0 2px 4px rgba(0,0,0,0.05)', marginBottom: '20px' }}>
-          <h2 style={{ fontSize: '18px', fontWeight: 'bold', marginBottom: '8px', color: '#111827' }}>RGS Ledger Checkout</h2>
+          <h2 style={{ fontSize: '18px', fontWeight: 'bold', marginBottom: '8px', color: '#111827' }}>NexvraPay Checkout</h2>
           <p style={{ color: '#6B7280', fontSize: '14px', marginBottom: '16px' }}>Enter your checkout session reference or payment link ID:</p>
           <form
             onSubmit={(e) => {

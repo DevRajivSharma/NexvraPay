@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import dotenv from 'dotenv';
 import path from 'node:path';
 import fs from 'node:fs';
-import { EnvironmentSchema } from '@rgs-ledger/validation';
+import { EnvironmentSchema } from '@nexvrapay/validation';
 
 describe('Root .env and Configuration Verification', () => {
   const rootEnvPath = path.resolve(process.cwd(), '.env');

@@ -2,8 +2,8 @@ import { Router, Response } from 'express';
 import crypto from 'crypto';
 import { requireAuth, requireScope, AuthenticatedRequest } from '../../middleware/auth.js';
 import { WebhookEndpointModel, WebhookDeliveryModel } from '../../database/models.js';
-import { CreateWebhookEndpointSchema, isValidWebhookUrl } from '@rgs-ledger/validation';
-import { ApiResponse } from '@rgs-ledger/api-contracts';
+import { CreateWebhookEndpointSchema, isValidWebhookUrl } from '@nexvrapay/validation';
+import { ApiResponse } from '@nexvrapay/api-contracts';
 import { config } from '../../config/index.js';
 import { defaultWebhookService } from './webhook.service.js';
 

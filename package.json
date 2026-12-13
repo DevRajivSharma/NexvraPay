@@ -1,10 +1,10 @@
 {
-  "name": "rgs-ledger",
+  "name": "nexvrapay",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Production-oriented UPI QR payment evidence and verification platform",
-  "author": "RGS Ledger Team",
+  "description": "Production-oriented non-custodial UPI QR payment initiation, evidence-based verification and merchant management platform",
+  "author": "NexvraPay Team",
   "license": "UNLICENSED",
   "workspaces": [
     "apps/*",
@@ -12,12 +12,12 @@
   ],
   "imports": {
     "#shared-types": "./packages/shared-types/src/index.ts",
-    "@rgs-ledger/shared-types": "./packages/shared-types/src/index.ts",
-    "@rgs-ledger/api-contracts": "./packages/api-contracts/src/index.ts",
-    "@rgs-ledger/validation": "./packages/validation/src/index.ts",
-    "@rgs-ledger/ui": "./packages/ui/src/index.tsx",
-    "@rgs-ledger/upi-adapter": "./packages/upi-adapter/src/index.ts",
-    "@rgs-ledger/sdk": "./packages/sdk/src/index.ts"
+    "@nexvrapay/shared-types": "./packages/shared-types/src/index.ts",
+    "@nexvrapay/api-contracts": "./packages/api-contracts/src/index.ts",
+    "@nexvrapay/validation": "./packages/validation/src/index.ts",
+    "@nexvrapay/ui": "./packages/ui/src/index.tsx",
+    "@nexvrapay/upi-adapter": "./packages/upi-adapter/src/index.ts",
+    "@nexvrapay/sdk": "./packages/sdk/src/index.ts"
   },
   "scripts": {
     "build": "npm run build --workspaces --if-present",

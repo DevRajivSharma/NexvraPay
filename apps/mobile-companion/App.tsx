@@ -31,7 +31,7 @@ interface CapturedItem {
   utr?: string;
 }
 
-export const PRODUCTION_API_URL = 'https://api.rgsledger.rajivsharma.online';
+export const PRODUCTION_API_URL = 'https://api.nexvrapay.online';
 
 export const isLocalOrPrivateUrl = (url: string): boolean => {
   if (!url) return false;
@@ -236,7 +236,7 @@ export default function App() {
       <ScrollView contentContainerStyle={styles.scrollContent}>
         {/* Header */}
         <View style={styles.header}>
-          <Text style={styles.title}>RGS Companion</Text>
+          <Text style={styles.title}>NexvraPay Companion</Text>
           <Text style={styles.subtitle}>Android Payment Evidence Listener</Text>
         </View>
 
@@ -281,7 +281,7 @@ export default function App() {
           </View>
 
           <Text style={styles.cardDescription}>
-            The RGS Companion intercepts push notifications from configured banking and UPI applications (Union Bank, PhonePe, Google Pay, Paytm, BHIM, Bank SMS) to capture credit proof.
+            The NexvraPay Companion intercepts push notifications from configured banking and UPI applications (Union Bank, PhonePe, Google Pay, Paytm, BHIM, Bank SMS) to capture credit proof.
           </Text>
 
           <View style={styles.disclaimerBox}>
@@ -289,7 +289,7 @@ export default function App() {
             <Text style={styles.disclaimerText}>
               • Only transactional credit notifications are collected.{'\n'}
               • OTPs, PINs, CVVs, passwords, and personal messages are automatically ignored and redacted.{'\n'}
-              • RGS Ledger does not hold funds or scrape bank statements.
+              • NexvraPay does not hold funds or scrape bank statements.
             </Text>
           </View>
 
@@ -304,7 +304,7 @@ export default function App() {
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Pair Companion Device</Text>
             <Text style={styles.cardDescription}>
-              Enter the 8-character pairing code generated in your RGS Ledger Merchant Dashboard.
+              Enter the 8-character pairing code generated in your NexvraPay Merchant Dashboard.
             </Text>
 
             <View style={styles.inputGroup}>
@@ -335,7 +335,7 @@ export default function App() {
                 style={styles.textInput}
                 value={apiBaseUrl}
                 onChangeText={setApiBaseUrl}
-                placeholder="https://api.rgsledger.rajivsharma.online"
+                placeholder="https://api.nexvrapay.online"
                 autoCapitalize="none"
               />
             </View>

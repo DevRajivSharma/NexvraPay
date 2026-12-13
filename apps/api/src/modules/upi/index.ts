@@ -1,5 +1,5 @@
 import { Router, Request, Response } from 'express';
-import { UpiAdapterFactory } from '@rgs-ledger/upi-adapter';
+import { UpiAdapterFactory } from '@nexvrapay/upi-adapter';
 
 const upiAdapter = UpiAdapterFactory.getAdapter();
 const router = Router();

@@ -17,7 +17,7 @@ export const PricingPage: React.FC<PricingPageProps> = ({ onNavigate: _onNavigat
           Transparent Platform Access
         </h1>
         <p style={{ fontSize: '16px', lineHeight: 1.6, color: '#4B5563', margin: 0 }}>
-          RGS Ledger is currently in active Public Beta. We believe in clear, honest commercial terms without hidden surprises.
+          NexvraPay is currently in active Public Beta. We believe in clear, honest commercial terms without hidden surprises.
         </p>
       </div>
 

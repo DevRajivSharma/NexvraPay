@@ -1,5 +1,5 @@
 import { Router, Request, Response, NextFunction } from 'express';
-import { ContactSubmissionSchema } from '@rgs-ledger/validation';
+import { ContactSubmissionSchema } from '@nexvrapay/validation';
 import { ContactSubmissionModel } from '../../database/models.js';
 import { contactRateLimiter } from '../../middleware/rate-limiter.js';
 import { requireAuth, AuthenticatedRequest } from '../../middleware/auth.js';
@@ -48,7 +48,7 @@ contactRouter.post(
 
       res.status(201).json({
         success: true,
-        message: 'Thank you for reaching out to RGS Ledger. Your inquiry has been received.',
+        message: 'Thank you for reaching out to NexvraPay. Your inquiry has been received.',
         meta: { timestamp: new Date().toISOString() }
       });
     } catch (err) {

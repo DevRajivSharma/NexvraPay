@@ -14,9 +14,9 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px' }}>
               <div style={{ width: '32px', height: '32px', borderRadius: '6px', background: '#2563EB', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#FFF', fontWeight: 800 }}>
-                RL
+                NP
               </div>
-              <span style={{ fontSize: '18px', fontWeight: 800, color: '#FFFFFF' }}>RGS Ledger</span>
+              <span style={{ fontSize: '18px', fontWeight: 800, color: '#FFFFFF' }}>NexvraPay</span>
             </div>
             <p style={{ fontSize: '13px', lineHeight: 1.6, color: '#9CA3AF', margin: '0 0 16px 0' }}>
               UPI payment collection and dual-source credit-alert evidence matching platform for businesses.
@@ -82,7 +82,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
                 </a>
               </li>
               <li>
-                <span style={{ color: '#6B7280' }}>Node.js SDK (`@rgs-ledger/sdk`)</span>
+                <span style={{ color: '#6B7280' }}>Node.js SDK (`@nexvrapay/sdk`)</span>
               </li>
               <li>
                 <span style={{ color: '#6B7280' }}>Merchant Webhooks</span>
@@ -157,13 +157,13 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
         {/* Regulatory & Non-Custodial Architecture Disclosure */}
         <div style={{ background: '#1F2937', border: '1px solid #374151', borderRadius: '8px', padding: '16px 20px', marginBottom: '28px', fontSize: '12px', lineHeight: 1.6, color: '#D1D5DB' }}>
           <strong style={{ color: '#F3F4F6' }}>Critical Fintech Disclosure: </strong>
-          RGS Ledger is an independent software platform providing UPI QR generation and automated credit-alert evidence matching. Money moves directly from customer bank accounts to merchant UPI receiving accounts via standard UPI banking rails. RGS Ledger is not a payment aggregator, does not hold customer or merchant balances, does not maintain wallets, and does not perform fund transfers or settlement. Payment &apos;SUCCESS&apos; denotes that both merchant-authorized Email and Android companion credit evidence were matched against the payment request, not direct bank rail authorization.
+          NexvraPay is an independent software platform providing UPI QR generation and automated credit-alert evidence matching. Money moves directly from customer bank accounts to merchant UPI receiving accounts via standard UPI banking rails. NexvraPay is not a payment aggregator, does not hold customer or merchant balances, does not maintain wallets, and does not perform fund transfers or settlement. Payment &apos;SUCCESS&apos; denotes that both merchant-authorized Email and Android companion credit evidence were matched against the payment request, not direct bank rail authorization.
         </div>
 
         {/* Bottom Bar */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', fontSize: '12px', borderTop: '1px solid #1F2937', paddingTop: '20px' }}>
           <div>
-            &copy; {new Date().getFullYear()} RGS Ledger. All rights reserved. Zero-Custody UPI Payment Platform.
+            &copy; {new Date().getFullYear()} NexvraPay. All rights reserved. Zero-Custody UPI Payment Platform.
           </div>
           <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
             <a href="/privacy" onClick={(e) => { e.preventDefault(); onNavigate('/privacy'); }} style={{ color: '#9CA3AF', textDecoration: 'underline' }}>Privacy Policy</a>

@@ -13,12 +13,12 @@ const isLocalDev = isLocalhost || (typeof process !== 'undefined' && process.env
 const isProd = (import.meta as any).env?.PROD || !isLocalDev;
 
 export const APP_URLS = {
-  website: (import.meta as any).env?.VITE_WEBSITE_URL || (isProd ? 'https://rgsledger.rajivsharma.online' : 'http://localhost:3000'),
-  merchantDashboard: (import.meta as any).env?.VITE_MERCHANT_DASHBOARD_URL || (isProd ? 'https://app.rgsledger.rajivsharma.online' : 'http://localhost:3001'),
-  hostedCheckout: (import.meta as any).env?.VITE_HOSTED_CHECKOUT_URL || (isProd ? 'https://pay.rgsledger.rajivsharma.online' : 'http://localhost:3002'),
-  adminDashboard: (import.meta as any).env?.VITE_ADMIN_DASHBOARD_URL || (isProd ? 'https://admin.rgsledger.rajivsharma.online' : 'http://localhost:3003'),
-  developerPortal: (import.meta as any).env?.VITE_DEVELOPER_PORTAL_URL || (isProd ? 'https://docs.rgsledger.rajivsharma.online' : 'http://localhost:3004'),
-  api: (import.meta as any).env?.VITE_API_URL || (isProd ? 'https://api.rgsledger.rajivsharma.online' : 'http://localhost:4000')
+  website: (import.meta as any).env?.VITE_WEBSITE_URL || (isProd ? 'https://nexvrapay.online' : 'http://localhost:3000'),
+  merchantDashboard: (import.meta as any).env?.VITE_MERCHANT_DASHBOARD_URL || (isProd ? 'https://app.nexvrapay.online' : 'http://localhost:3001'),
+  hostedCheckout: (import.meta as any).env?.VITE_HOSTED_CHECKOUT_URL || (isProd ? 'https://checkout.nexvrapay.online' : 'http://localhost:3002'),
+  adminDashboard: (import.meta as any).env?.VITE_ADMIN_DASHBOARD_URL || (isProd ? 'https://admin.nexvrapay.online' : 'http://localhost:3003'),
+  developerPortal: (import.meta as any).env?.VITE_DEVELOPER_PORTAL_URL || (isProd ? 'https://docs.nexvrapay.online' : 'http://localhost:3004'),
+  api: (import.meta as any).env?.VITE_API_URL || (isProd ? 'https://api.nexvrapay.online' : 'http://localhost:4000')
 };
 
 /**
@@ -49,7 +49,7 @@ function sanitizeMerchantParams(searchParams?: string): string {
 
 /**
  * Returns the destination URL for Merchant Portal Login/Sign In.
- * Points to the single root route of the merchant application (https://app.rgsledger.rajivsharma.online/).
+ * Points to the single root route of the merchant application (https://app.nexvrapay.online/).
  */
 export const getMerchantLoginUrl = (searchParams?: string): string => {
   const base = APP_URLS.merchantDashboard.replace(/\/+$/, '');
@@ -63,7 +63,7 @@ export const getMerchantLoginUrl = (searchParams?: string): string => {
 
 /**
  * Returns the destination URL for Merchant Portal Sign Up / Registration.
- * Points to the single root route of the merchant application (https://app.rgsledger.rajivsharma.online/).
+ * Points to the single root route of the merchant application (https://app.nexvrapay.online/).
  */
 export const getMerchantSignupUrl = (searchParams?: string): string => {
   const base = APP_URLS.merchantDashboard.replace(/\/+$/, '');

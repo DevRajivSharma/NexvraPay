@@ -1,6 +1,6 @@
 # Android Companion APK Distribution & Release Operations Guide
 
-This guide documents the production release signing, build automation, checksum verification, and Cloudflare Pages static distribution for the **RGS Ledger Android Companion Application** (`com.rgsledger.companion`).
+This guide documents the production release signing, build automation, checksum verification, and static distribution for the **NexvraPay Android Companion Application** (`com.rgsledger.companion` — preserved for in-place upgrade compatibility).
 
 ---
 
@@ -11,7 +11,7 @@ The RGS Ledger Android Companion is an enterprise utility running on merchant An
 ### Release Invariants:
 1. **Cryptographically Signed**: All public builds are signed with the official RGS Ledger Release Keystore (RSA 2048-bit, SHA-256 with RSA, 27-year validity).
 2. **Zero Plaintext Credentials in Git**: Keystore binaries (`*.keystore`, `*.jks`) and signing credentials (`release-signing.properties`) are strictly `.gitignore`'d.
-3. **No Localhost in Release**: Release builds embed `https://api.rgsledger.rajivsharma.online` as the default API endpoint via Gradle `buildConfigField`.
+3. **No Localhost in Release**: Release builds embed `https://api.nexvrapay.online` as the default API endpoint via Gradle `buildConfigField`.
 4. **Cloudflare Pages Compatibility**: The APK file size is **3.15 MB** (3,298,054 bytes), well below Cloudflare Pages' 25 MiB single-file limit. It is served directly via Cloudflare's global edge network.
 
 ---
@@ -46,7 +46,7 @@ RGS_RELEASE_STORE_FILE=keystore/release.keystore
 RGS_RELEASE_STORE_PASSWORD=your_secure_keystore_password
 RGS_RELEASE_KEY_ALIAS=rgsledger
 RGS_RELEASE_KEY_PASSWORD=your_secure_key_password
-RGS_API_URL=https://api.rgsledger.rajivsharma.online
+RGS_API_URL=https://api.nexvrapay.online
 ```
 Alternatively, in CI/CD pipelines (e.g. GitHub Actions), set environment variables:
 - `ANDROID_KEYSTORE_PATH`
@@ -129,13 +129,13 @@ npm run build
 
 When instructing merchants, provide the following 9 steps:
 
-1. **Open Website on Android Phone**: Navigate to `https://rgsledger.rajivsharma.online/downloads/android`.
+1. **Open Website on Android Phone**: Navigate to `https://nexvrapay.online/downloads/android`.
 2. **Download APK**: Tap **Download Android App (APK)**.
 3. **Open Downloaded APK**: Pull down the notification shade and tap `rgs-companion-release.apk`.
 4. **Allow Installation from Source**: If Android displays a prompt to allow unknown apps from Chrome/browser, tap **Settings**, turn **Allow from this source** ON, and tap Back.
 5. **Install App**: Tap **Install** and wait for the package installer to finish.
-6. **Launch RGS Companion**: Tap **Open** or launch the app icon.
-7. **Grant Notification Access**: Tap **Grant Notification Access** in the app. In Android Settings, turn the toggle ON for **RGS Payment Evidence Listener**.
+6. **Launch NexvraPay Companion**: Tap **Open** or launch the app icon.
+7. **Grant Notification Access**: Tap **Grant Notification Access** in the app. In Android Settings, turn the toggle ON for **NexvraPay Payment Evidence Listener**.
 8. **Pair Terminal**: Open the Merchant Dashboard on a PC or mobile browser &rarr; **Devices** &rarr; **Pair Device** to get an 8-character rotating pairing code. Enter the code in the companion app.
 9. **Verify Status**: The companion app will display **Device Paired & Listening** with a green indicator.
 

@@ -1,7 +1,7 @@
 import { Router, Response } from 'express';
 import { requireAuth, AuthenticatedRequest } from '../../middleware/auth.js';
 import { defaultReconciliationService } from './reconciliation.service.js';
-import { ReconciliationCaseStatus, ReconciliationCaseType } from '@rgs-ledger/shared-types';
+import { ReconciliationCaseStatus, ReconciliationCaseType } from '@nexvrapay/shared-types';
 
 export * from './reconciliation.service.js';
 

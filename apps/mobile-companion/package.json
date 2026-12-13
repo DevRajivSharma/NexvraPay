@@ -1,5 +1,5 @@
 {
-  "name": "@rgs-ledger/mobile-companion",
+  "name": "@nexvrapay/mobile-companion",
   "version": "0.1.0",
   "private": true,
   "main": "App.tsx",
@@ -11,8 +11,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@rgs-ledger/api-contracts": "*",
-    "@rgs-ledger/shared-types": "*",
+    "@nexvrapay/api-contracts": "*",
+    "@nexvrapay/shared-types": "*",
     "expo": "~52.0.0",
     "expo-status-bar": "~2.0.0",
     "react": "18.3.1",

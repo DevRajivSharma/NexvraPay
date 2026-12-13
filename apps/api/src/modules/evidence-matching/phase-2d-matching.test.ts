@@ -6,7 +6,7 @@ import {
   EvidenceChannel,
   EvidenceProvider,
   TransactionType
-} from '@rgs-ledger/shared-types';
+} from '@nexvrapay/shared-types';
 import {
   EvidenceMatchingService,
   InMemoryMatchingRepository

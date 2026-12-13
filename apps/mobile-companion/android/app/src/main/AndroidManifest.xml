@@ -29,7 +29,7 @@
         <!-- User must explicitly grant "Notification Access" permission in Android Settings -->
         <service
             android:name=".NotificationListener"
-            android:label="RGS Payment Evidence Listener"
+            android:label="NexvraPay Payment Evidence Listener"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
             android:exported="true">
             <intent-filter>

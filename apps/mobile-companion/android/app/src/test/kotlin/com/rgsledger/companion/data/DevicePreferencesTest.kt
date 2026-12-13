@@ -9,7 +9,7 @@ class DevicePreferencesTest {
 
     @Test
     fun testProductionApiUrlIsHostedHttps() {
-        assertEquals("https://api.rgsledger.rajivsharma.online", DevicePreferences.PRODUCTION_API_URL)
+        assertEquals("https://api.nexvrapay.online", DevicePreferences.PRODUCTION_API_URL)
         assertTrue(DevicePreferences.PRODUCTION_API_URL.startsWith("https://"))
         assertFalse(DevicePreferences.isLocalOrPrivateUrl(DevicePreferences.PRODUCTION_API_URL))
     }
@@ -32,15 +32,15 @@ class DevicePreferencesTest {
 
     @Test
     fun testIsLocalOrPrivateUrlAllowsPublicHostedEndpoints() {
-        assertFalse(DevicePreferences.isLocalOrPrivateUrl("https://api.rgsledger.rajivsharma.online"))
+        assertFalse(DevicePreferences.isLocalOrPrivateUrl("https://api.nexvrapay.online"))
         assertFalse(DevicePreferences.isLocalOrPrivateUrl("https://staging-api.rgsledger.online"))
         assertFalse(DevicePreferences.isLocalOrPrivateUrl("https://production.example.com:443"))
     }
 
     @Test
     fun testUrlSanitizationTrimsWhitespaceAndTrailingSlash() {
-        val dirtyUrl = "  https://api.rgsledger.rajivsharma.online/  "
+        val dirtyUrl = "  https://api.nexvrapay.online/  "
         val cleanUrl = dirtyUrl.trim().trimEnd('/')
-        assertEquals("https://api.rgsledger.rajivsharma.online", cleanUrl)
+        assertEquals("https://api.nexvrapay.online", cleanUrl)
     }
 }

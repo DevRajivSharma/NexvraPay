@@ -2,18 +2,29 @@
   "cleanUrls": true,
   "redirects": [
     {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.nexvrapay.online"
+        }
+      ],
+      "destination": "https://nexvrapay.online/:path*",
+      "permanent": true
+    },
+    {
       "source": "/login",
-      "destination": "https://app.rgsledger.rajivsharma.online/login",
+      "destination": "https://app.nexvrapay.online/",
       "permanent": false
     },
     {
       "source": "/signup",
-      "destination": "https://app.rgsledger.rajivsharma.online/signup",
+      "destination": "https://app.nexvrapay.online/",
       "permanent": false
     },
     {
       "source": "/register",
-      "destination": "https://app.rgsledger.rajivsharma.online/signup",
+      "destination": "https://app.nexvrapay.online/",
       "permanent": false
     }
   ],

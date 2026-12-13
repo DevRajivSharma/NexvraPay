@@ -10,7 +10,7 @@ import {
   BackgroundJobModel
 } from '../../apps/api/src/database/models.js';
 import { defaultBackgroundJobService } from '../../apps/api/src/modules/background-jobs/index.js';
-import { PaymentStatus, ReconciliationCaseType } from '@rgs-ledger/shared-types';
+import { PaymentStatus, ReconciliationCaseType } from '@nexvrapay/shared-types';
 
 async function testWorker() {
   await connectDatabase();

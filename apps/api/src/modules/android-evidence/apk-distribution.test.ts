@@ -66,7 +66,7 @@ describe('Pre-Hosting Phase: Public Android Companion APK Distribution & Integri
 
     // Release buildConfigField must point to production domain and not localhost/10.0.2.2
     assert.ok(buildGradle.includes('buildConfigField "String", "DEFAULT_API_URL"'));
-    assert.ok(buildGradle.includes('https://api.rgsledger.rajivsharma.online'));
+    assert.ok(buildGradle.includes('https://api.nexvrapay.online'));
 
     // Release signing configuration must be present
     assert.ok(buildGradle.includes('signingConfigs'));
@@ -81,7 +81,7 @@ describe('Pre-Hosting Phase: Public Android Companion APK Distribution & Integri
 
   test('7. React Native App.tsx defaults to production API URL in release mode', () => {
     const appTsx = fs.readFileSync(appTsxPath, 'utf8');
-    assert.ok(appTsx.includes('https://api.rgsledger.rajivsharma.online'));
+    assert.ok(appTsx.includes('https://api.nexvrapay.online'));
     assert.ok(appTsx.includes('__DEV__'));
   });
 

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { BrandLogo } from '@nexvrapay/ui';
 import { APP_URLS, getMerchantLoginUrl, getMerchantSignupUrl } from '../config/urls.js';
 
 export interface NavbarProps {
@@ -26,15 +27,10 @@ export const Navbar: React.FC<NavbarProps> = ({ currentPath, onNavigate, isAuthe
       <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '0 20px', height: '68px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         {/* Brand */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }} onClick={() => onNavigate('/')}>
-          <div style={{ width: '36px', height: '36px', borderRadius: '8px', background: '#2563EB', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#FFF', fontWeight: 800, fontSize: '18px' }}>
-            RL
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span style={{ fontSize: '18px', fontWeight: 800, color: '#111827', letterSpacing: '-0.5px' }}>RGS Ledger</span>
-            <span style={{ fontSize: '10px', background: '#DBEAFE', color: '#1E40AF', padding: '2px 6px', borderRadius: '10px', fontWeight: 700 }}>
-              PUBLIC BETA
-            </span>
-          </div>
+          <BrandLogo variant="combined" size="md" theme="light" />
+          <span style={{ fontSize: '10px', background: '#DBEAFE', color: '#1E40AF', padding: '2px 6px', borderRadius: '10px', fontWeight: 700, whiteSpace: 'nowrap' }}>
+            PUBLIC BETA
+          </span>
         </div>
 
         {/* Desktop Navigation Links */}

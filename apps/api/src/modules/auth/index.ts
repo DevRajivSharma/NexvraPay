@@ -3,10 +3,10 @@ import {
   RegisterInputSchema,
   LoginInputSchema,
   RefreshTokenSchema
-} from '@rgs-ledger/validation';
+} from '@nexvrapay/validation';
 import { UserModel, MerchantModel, findMerchantByIdDefensive, findUserByIdDefensive } from '../../database/models.js';
 import { security } from '../../utils/security.js';
-import { ApiResponse, AuthResponse } from '@rgs-ledger/api-contracts';
+import { ApiResponse, AuthResponse } from '@nexvrapay/api-contracts';
 import { authRateLimiter } from '../../middleware/rate-limiter.js';
 import { config } from '../../config/index.js';
 
@@ -263,7 +263,8 @@ export const authService = new AuthService(authRepo);
 
 const router = Router();
 
-const REFRESH_COOKIE_NAME = 'rgs_refresh_token';
+const REFRESH_COOKIE_NAME = 'nexvrapay_refresh_token';
+const LEGACY_REFRESH_COOKIE_NAME = 'rgs_refresh_token';
 const REFRESH_COOKIE_MAX_AGE_MS = 7 * 24 * 3600 * 1000; // 7 days
 
 router.post('/register', authRateLimiter, async (req: Request, res: Response, next) => {
@@ -316,8 +317,8 @@ router.post('/login', authRateLimiter, async (req: Request, res: Response, next)
 
 const handleTokenRefresh = async (req: Request, res: Response, next: any) => {
   try {
-    // Read from body (validated via RefreshTokenSchema) or secure httpOnly cookie
-    let token = extractCookie(req, REFRESH_COOKIE_NAME);
+    // Read from body (validated via RefreshTokenSchema) or secure httpOnly cookie (with legacy fallback)
+    let token = extractCookie(req, REFRESH_COOKIE_NAME) || extractCookie(req, LEGACY_REFRESH_COOKIE_NAME);
     if (req.body && typeof req.body === 'object' && req.body.refreshToken) {
       const parsed = RefreshTokenSchema.safeParse(req.body);
       if (parsed.success) {
@@ -394,7 +395,7 @@ router.post('/logout', async (req: Request, res: Response, next) => {
 
     // 2. Try refresh token from cookie or body if userId not yet found
     if (!userId) {
-      let refreshToken = extractCookie(req, REFRESH_COOKIE_NAME);
+      let refreshToken = extractCookie(req, REFRESH_COOKIE_NAME) || extractCookie(req, LEGACY_REFRESH_COOKIE_NAME);
       if (!refreshToken && req.body && typeof req.body.refreshToken === 'string') {
         refreshToken = req.body.refreshToken;
       }
@@ -412,8 +413,14 @@ router.post('/logout', async (req: Request, res: Response, next) => {
       await authService.logout(userId);
     }
 
-    // 4. Always clear secure httpOnly cookie
+    // 4. Always clear secure httpOnly cookies (current and legacy)
     res.clearCookie(REFRESH_COOKIE_NAME, {
+      httpOnly: true,
+      secure: config.NODE_ENV === 'production',
+      sameSite: 'strict',
+      path: '/'
+    });
+    res.clearCookie(LEGACY_REFRESH_COOKIE_NAME, {
       httpOnly: true,
       secure: config.NODE_ENV === 'production',
       sameSite: 'strict',

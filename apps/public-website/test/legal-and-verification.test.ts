@@ -57,8 +57,8 @@ describe('Google OAuth Branding & Legal Pages Verification', () => {
     assert.match(content, /non-custodial/i, 'Must state non-custodial architecture');
 
     // Contact & domain
-    assert.ok(content.includes('privacy@rajivsharma.online'), 'Must list contact email');
-    assert.ok(content.includes('https://rgsledger.rajivsharma.online'), 'Must cite verified domain');
+    assert.ok(content.includes('privacy@nexvrapay.online'), 'Must list contact email');
+    assert.ok(content.includes('https://nexvrapay.online'), 'Must cite verified domain');
 
     // Data retention and Google Account permissions link
     assert.ok(content.includes('https://myaccount.google.com/permissions'), 'Must link to Google Account security page');
@@ -73,13 +73,13 @@ describe('Google OAuth Branding & Legal Pages Verification', () => {
     assert.match(content, /<!DOCTYPE html>/i);
     assert.match(content, /<title>Terms of Service/i);
     assert.match(content, /non-custodial/i, 'Must state non-custodial nature');
-    assert.ok(content.includes('privacy@rajivsharma.online') || content.includes('support@rajivsharma.online'), 'Must have contact info');
+    assert.ok(content.includes('privacy@nexvrapay.online') || content.includes('support@nexvrapay.online'), 'Must have contact info');
   });
 
   it('verifies index.html has correct canonical URL and noscript legal fallback', () => {
     const content = fs.readFileSync(indexHtmlPath, 'utf-8');
     assert.ok(!content.includes('https://rgsledger.com'), 'Must not reference outdated rgsledger.com domain');
-    assert.ok(content.includes('https://rgsledger.rajivsharma.online'), 'Must reference verified production domain');
+    assert.ok(content.includes('https://nexvrapay.online'), 'Must reference verified production domain');
     assert.ok(content.includes('<noscript>'), 'Must provide noscript fallback for bots/crawlers');
     assert.ok(content.includes('href="/privacy"'), 'Noscript must contain privacy policy link');
     assert.ok(content.includes('href="/terms"'), 'Noscript must contain terms link');
@@ -88,12 +88,12 @@ describe('Google OAuth Branding & Legal Pages Verification', () => {
   it('verifies robots.txt and sitemap.xml point to the verified domain', () => {
     const robots = fs.readFileSync(robotsTxtPath, 'utf-8');
     assert.ok(!robots.includes('rgsledger.com'), 'robots.txt must not contain rgsledger.com');
-    assert.ok(robots.includes('https://rgsledger.rajivsharma.online/sitemap.xml'), 'robots.txt must point to verified sitemap');
+    assert.ok(robots.includes('https://nexvrapay.online/sitemap.xml'), 'robots.txt must point to verified sitemap');
 
     const sitemap = fs.readFileSync(sitemapXmlPath, 'utf-8');
     assert.ok(!sitemap.includes('rgsledger.com'), 'sitemap.xml must not contain rgsledger.com');
-    assert.ok(sitemap.includes('https://rgsledger.rajivsharma.online/privacy'), 'sitemap.xml must index /privacy');
-    assert.ok(sitemap.includes('https://rgsledger.rajivsharma.online/terms'), 'sitemap.xml must index /terms');
+    assert.ok(sitemap.includes('https://nexvrapay.online/privacy'), 'sitemap.xml must index /privacy');
+    assert.ok(sitemap.includes('https://nexvrapay.online/terms'), 'sitemap.xml must index /terms');
   });
 
   it('verifies vercel.json defines rewrites for /privacy, /terms and has no unintended redirects', () => {
@@ -125,17 +125,17 @@ describe('Google OAuth Branding & Legal Pages Verification', () => {
   it('verifies authentication helper functions point to merchant root and filter unsupported query params', () => {
     // getMerchantLoginUrl and getMerchantSignupUrl must return the merchant dashboard root
     const loginUrl = getMerchantLoginUrl();
-    assert.equal(loginUrl, 'https://app.rgsledger.rajivsharma.online/');
+    assert.equal(loginUrl, 'https://app.nexvrapay.online/');
 
     const signupUrl = getMerchantSignupUrl();
-    assert.equal(signupUrl, 'https://app.rgsledger.rajivsharma.online/');
+    assert.equal(signupUrl, 'https://app.nexvrapay.online/');
 
     // Unsupported query parameters must be omitted
     const loginWithUnsupported = getMerchantLoginUrl('?returnTo=/settings&theme=dark');
-    assert.equal(loginWithUnsupported, 'https://app.rgsledger.rajivsharma.online/');
+    assert.equal(loginWithUnsupported, 'https://app.nexvrapay.online/');
 
     const signupWithUnsupported = getMerchantSignupUrl('?plan=pro');
-    assert.equal(signupWithUnsupported, 'https://app.rgsledger.rajivsharma.online/');
+    assert.equal(signupWithUnsupported, 'https://app.nexvrapay.online/');
 
     // Supported parameters (e.g. OAuth callback) must be preserved
     const oauthUrl = getMerchantLoginUrl('?status=connected&email=merchant@example.com');
@@ -213,8 +213,8 @@ describe('Google OAuth Branding & Legal Pages Verification', () => {
     );
 
     const distSitemapContent = fs.readFileSync(distSitemapPath, 'utf-8');
-    assert.ok(distSitemapContent.includes('https://rgsledger.rajivsharma.online/privacy'));
-    assert.ok(distSitemapContent.includes('https://rgsledger.rajivsharma.online/terms'));
+    assert.ok(distSitemapContent.includes('https://nexvrapay.online/privacy'));
+    assert.ok(distSitemapContent.includes('https://nexvrapay.online/terms'));
   });
 
   it('verifies Android companion APK and latest.json exist and match cryptographic hashes', () => {

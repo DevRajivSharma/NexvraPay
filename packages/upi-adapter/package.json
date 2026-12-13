@@ -1,13 +1,13 @@
 {
-  "name": "@rgs-ledger/upi-adapter",
+  "name": "@nexvrapay/upi-adapter",
   "version": "0.1.0",
-  "description": "Provider-independent internal UPI URI and QR generation adapter for RGS Ledger",
+  "description": "Provider-independent internal UPI URI and QR generation adapter for NexvraPay",
   "type": "module",
   "main": "src/index.ts",
   "types": "src/index.ts",
   "private": true,
   "dependencies": {
-    "@rgs-ledger/shared-types": "*",
+    "@nexvrapay/shared-types": "*",
     "qrcode": "^1.5.4",
     "upipay": "^1.0.0"
   },

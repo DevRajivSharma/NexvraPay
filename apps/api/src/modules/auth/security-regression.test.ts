@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert';
 import { security } from '../../utils/security.js';
 import { authRateLimiter } from '../../middleware/rate-limiter.js';
-import { PaymentStatus } from '@rgs-ledger/shared-types';
+import { PaymentStatus } from '@nexvrapay/shared-types';
 
 describe('Security & Lifecycle Regression Tests', () => {
   it('handles multiple concurrent async password hashes and verifications cleanly without thread corruption', async () => {

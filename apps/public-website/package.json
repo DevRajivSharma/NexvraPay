@@ -1,5 +1,5 @@
 {
-  "name": "@rgs-ledger/public-website",
+  "name": "@nexvrapay/public-website",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -11,9 +11,9 @@
     "test": "tsx --test test/**/*.test.ts"
   },
   "dependencies": {
-    "@rgs-ledger/api-contracts": "*",
-    "@rgs-ledger/shared-types": "*",
-    "@rgs-ledger/ui": "*",
+    "@nexvrapay/api-contracts": "*",
+    "@nexvrapay/shared-types": "*",
+    "@nexvrapay/ui": "*",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

@@ -72,7 +72,7 @@ export const FeaturesPage: React.FC<FeaturesPageProps> = ({ onNavigate: _onNavig
       icon: '💻',
       features: [
         'Clean REST API modular monolith with OpenAPI 3.1 specification.',
-        'Published Node.js SDK client (`@rgs-ledger/sdk`) with TypeScript types.',
+        'Published Node.js SDK client (`@nexvrapay/sdk`) with TypeScript types.',
         'API key management supporting PRODUCTION and SANDBOX environments.',
         'Interactive Developer Portal (`apps/developer-portal`) with real-time API Explorer.'
       ]
@@ -119,7 +119,7 @@ export const FeaturesPage: React.FC<FeaturesPageProps> = ({ onNavigate: _onNavig
           Complete Feature Capabilities
         </h1>
         <p style={{ fontSize: '16px', lineHeight: 1.6, color: '#4B5563', margin: 0 }}>
-          Every feature listed below represents active, tested functionality implemented within the RGS Ledger platform.
+          Every feature listed below represents active, tested functionality implemented within the NexvraPay platform.
         </p>
       </div>
 
@@ -165,7 +165,7 @@ export const FeaturesPage: React.FC<FeaturesPageProps> = ({ onNavigate: _onNavig
             cursor: 'pointer'
           }}
         >
-          Start Using RGS Ledger →
+          Start Using NexvraPay →
         </a>
       </div>
     </div>

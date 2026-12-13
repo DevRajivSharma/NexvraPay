@@ -3,7 +3,7 @@ import assert from 'node:assert';
 import jwt from 'jsonwebtoken';
 import { AuthService, IAuthRepository } from './index.js';
 import { security } from '../../utils/security.js';
-import { RegisterInputSchema, LoginInputSchema } from '@rgs-ledger/validation';
+import { RegisterInputSchema, LoginInputSchema } from '@nexvrapay/validation';
 import { config } from '../../config/index.js';
 
 /**

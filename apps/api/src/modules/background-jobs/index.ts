@@ -7,7 +7,7 @@ import {
   ReconciliationCaseModel,
   AuditLogModel
 } from '../../database/models.js';
-import { PaymentStatus, WebhookEventType, ReconciliationCaseType } from '@rgs-ledger/shared-types';
+import { PaymentStatus, WebhookEventType, ReconciliationCaseType } from '@nexvrapay/shared-types';
 import { config } from '../../config/index.js';
 import { defaultWebhookService } from '../webhooks/webhook.service.js';
 

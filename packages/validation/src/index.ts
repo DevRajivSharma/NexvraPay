@@ -7,7 +7,7 @@ import {
   EvidenceStatus,
   TransactionType,
   TemplateLifecycleStatus
-} from '@rgs-ledger/shared-types';
+} from '@nexvrapay/shared-types';
 
 /** Standard UPI VPA Regex (e.g. username@bank or phone@upi) */
 export const UPI_VPA_REGEX = /^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z0-9.\-_]{2,64}$/;

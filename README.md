@@ -1,111 +1,207 @@
-# RGS Ledger
+<p align="left">
+  <img src="packages/ui/src/assets/nexvrapay-symbol.png" alt="NexvraPay Symbol" height="48" />
+  &nbsp;&nbsp;
+  <img src="packages/ui/src/assets/nexvrapay-wordmark-light.png" alt="NexvraPay" height="34" />
+</p>
 
-> **Production-Oriented UPI QR Payment Evidence and Verification Platform**
+# NexvraPay
 
-RGS Ledger enables merchants to accept direct-to-bank UPI payments through dynamic NPCI QR codes and verifies payment receipt using an independent **dual-source evidence engine** (combining automated bank email parsing and Android push notification capture).
+> **Non-Custodial UPI Payment Initiation, Evidence-Based Verification, and Merchant Management Platform**
 
----
-
-## Important Disclosures & Boundaries
-
-RGS Ledger is **non-custodial**:
-- Money travels **directly from the payer to the merchant's configured UPI ID**.
-- RGS Ledger does not hold customer or merchant money, operate digital wallets, or manage settlement accounts.
-- RGS Ledger does not process credit cards, debit cards, or netbanking.
-- RGS Ledger does not connect to direct bank APIs or scrape online banking statements.
-- `SUCCESS` indicates that the configured dual-source evidence policy rules were verified; it is **not** a direct bank-authoritative confirmation.
+NexvraPay enables merchants to accept direct-to-bank UPI payments using dynamic or fixed-amount NPCI UPI QR codes and payment links, while verifying payment receipt through an independent **dual-source evidence matching engine** (combining automated bank credit-alert email parsing and Android Companion in-device push notification capture).
 
 ---
 
-## Phase 1 Implementation Status
+## Important Disclosures & Architectural Boundaries
 
-- [x] **Merchant Foundation**: Registration, login, logout, scrypt password hashing, JWT access tokens, refresh token rotation.
-- [x] **UPI QR Engine**: NPCI UPI 1.6 adapter (`packages/upi-adapter`), amount-locking (`mode=04`), base64 PNG QR generation, intent links (PhonePe, GPay, Paytm, BHIM).
-- [x] **Payment Lifecycle**: Payment request creation, cancellation, idempotency protection (`idempotencyKey`), auto-expiry countdowns.
-- [x] **Hosted Checkout (`apps/hosted-checkout`)**: Public customer checkout session (`/checkout/:reference` or `?ref=...`) with live QR rendering, intent deep links, countdown timer, and polling.
-- [x] **Merchant Dashboard (`apps/merchant-dashboard`)**: Authenticated portal to update UPI VPA, toggle payment acceptance, create payments, and manage payment lifecycle.
-- [x] **Strict Tenant Isolation**: `merchantId` derived strictly from verified JWT tokens, preventing cross-tenant data access.
-- [x] **Automated Test Suite**: 41 native Node.js tests covering auth, token rotation, tenant isolation, UPI generation, and payment lifecycle.
+NexvraPay is a **non-custodial** software platform:
+- **Direct-to-Merchant Settlement**: Funds move directly from the customer's UPI app (GPay, PhonePe, Paytm, BHIM, etc.) to the merchant's configured UPI ID (VPA) over standard NPCI UPI rails.
+- **Zero Fund Custody**: NexvraPay does **not** hold customer or merchant money, maintain digital wallets, process credit/debit cards, provide netbanking gateways, or perform fund transfers/settlement.
+- **No Direct Bank APIs**: NexvraPay does **not** connect to direct bank core APIs or scrape online banking portals.
+- **Evidence-Based Status**: A payment status of `SUCCESS` signifies that NexvraPay's **dual-source evidence policy** (both Email and Android Companion credit alerts) matched the same underlying bank transaction (UTR) and payment request. It does **not** constitute a direct bank-authoritative confirmation from RBI or NPCI.
 
 ---
 
-## Monorepo Architecture
+## Problem Statement
 
-This repository is organized as an npm workspaces monorepo:
+Small businesses, SaaS products, and independent merchants in India often want to accept UPI payments directly into their own bank accounts without paying payment aggregator fees or waiting for T+1/T+2 settlements. However, raw UPI QR codes lack automated payment confirmation, webhook notifications, order reconciliation, and protection against spoofed payment screenshots. NexvraPay solves this by combining standard NPCI UPI QR initiation with automated, tamper-resistant dual-channel credit-alert verification.
 
+---
+
+## Main Features
+
+- **Dynamic & Fixed-Amount UPI QR Generation**: NPCI UPI URI Specification 1.6 compliant intent links and QR codes with amount locking (`mode=04`).
+- **Dual-Source Evidence Verification**: Independent ingestion from Email (`gmail.readonly` OAuth) and Android Companion (`NotificationListenerService`).
+- **Hosted Checkout & Payment Links**: Customer-facing checkout sessions (`https://checkout.nexvrapay.online`) and reusable/single-use payment links.
+- **Merchant Dashboard**: Portal (`https://app.nexvrapay.online`) for UPI VPA management, payment tracking, device pairing, bank templates, and API keys.
+- **Admin Console**: Platform administration (`https://admin.nexvrapay.online`) for merchant approvals, suspension controls, and system health.
+- **Developer Portal & Node.js SDK**: Interactive API explorer, OpenAPI 3.1/3.0.3 spec, and `@nexvrapay/sdk` (`NexvraPayClient`).
+- **Durable Webhooks**: HMAC-SHA256 signed webhook deliveries with transactional outbox and exponential backoff retries.
+
+---
+
+## System Architecture
+
+```mermaid
+flowchart TD
+    Customer["Customer UPI App (GPay / PhonePe / Paytm)"] -->|1. Scans QR & Pays Directly| MerchantBank["Merchant Bank Account (UPI VPA)"]
+    Customer -->|2. Views QR| Checkout["Hosted Checkout (checkout.nexvrapay.online)"]
+    MerchantBank -->|3A. Bank Credit Email| Gmail["Gmail / Outlook Inbox"]
+    MerchantBank -->|3B. Bank / UPI Push Alert| Android["Android Companion App (NotificationListenerService)"]
+    Gmail -->|OAuth Sync| API["NexvraPay Express API (api.nexvrapay.online)"]
+    Android -->|Encrypted Offline Queue + HTTPS Sync| API
+    API -->|ACID Transactions & Outbox| MongoDB["MongoDB Atlas"]
+    Scheduler["Cloudflare Worker Cron"] -->|POST /api/v1/background-jobs/dispatch| API
+    API -->|HMAC-SHA256 Webhooks| MerchantServer["Merchant Backend"]
+    Merchant["Merchant"] -->|Manage & Pair| Dashboard["Merchant Dashboard (app.nexvrapay.online)"]
 ```
-rgs-ledger/
+
+---
+
+## Technology Stack
+
+| Layer | Technologies |
+|---|---|
+| **Monorepo** | npm workspaces (Node.js 22+, npm 10+) |
+| **Backend API** | Node.js 22+, Express.js, TypeScript (strict), Mongoose 8+, Zod, Helmet, JWT |
+| **Frontends** | React 18+, Vite, TypeScript, Tailwind CSS |
+| **Mobile Companion** | React Native, Expo 52+, TypeScript, Android Kotlin (`NotificationListenerService`, Room SQLite, WorkManager) |
+| **Database** | MongoDB Atlas (replica set for multi-document ACID transactions & transactional outbox) |
+| **Hosting & CI** | Vercel (Frontends), Render (Express API), Cloudflare Workers (Cron Scheduler), GitHub Actions (CI) |
+
+---
+
+## Monorepo Structure
+
+```text
+NexvraPay/
   apps/
-    api/                  # Modular Monolith Express API backend
-    public-website/       # Marketing and informational portal
-    merchant-dashboard/   # Merchant operations and payment tracking
-    hosted-checkout/      # Customer-facing dynamic QR checkout page
-    admin-dashboard/      # System administrator management dashboard
-    developer-portal/     # API references, SDK documentation, webhooks
-    mobile-companion/     # React Native & Expo Android companion app
-
+    api/                  # Express.js Modular Monolith (Clean Architecture)
+    public-website/       # Marketing site, legal pages & APK download (nexvrapay.online)
+    merchant-dashboard/   # Merchant console (app.nexvrapay.online)
+    hosted-checkout/      # Customer UPI checkout (checkout.nexvrapay.online)
+    admin-dashboard/      # System admin console (admin.nexvrapay.online)
+    developer-portal/     # API docs & explorer (docs.nexvrapay.online)
+    mobile-companion/     # Android / iOS companion app (com.rgsledger.companion)
   packages/
-    shared-types/         # Domain models, enums, entity definitions
-    api-contracts/        # REST DTO interfaces and API envelope types
-    validation/           # Zod schemas for request validation & env vars
-    ui/                   # Shared React UI components & fintech disclaimers
-    upi-adapter/          # Decoupled NPCI UPI intent & QR generation adapter
-
+    shared-types/         # @nexvrapay/shared-types
+    api-contracts/        # @nexvrapay/api-contracts
+    validation/           # @nexvrapay/validation
+    ui/                   # @nexvrapay/ui
+    upi-adapter/          # @nexvrapay/upi-adapter
+    sdk/                  # @nexvrapay/sdk
   infrastructure/
-    scheduler/            # Cloudflare Worker scheduled cron dispatcher
-    docker/               # Production multi-stage Dockerfiles
-    deployment/           # Deployment configurations (Render, Cloudflare)
-    scripts/              # Verification and utility scripts
-
-  docs/                   # Comprehensive system architectural documentation
+    scheduler/            # Cloudflare Worker cron dispatcher
+    docker/               # Production Dockerfiles
+    deployment/           # Render & deployment manifests
+    scripts/              # DB & environment verification utilities
+  docs/                   # Technical architecture & migration guides
 ```
 
 ---
 
-## Getting Started
+## Local Development Setup
 
 ### Prerequisites
-- Node.js 22+
-- npm 10+
-- MongoDB instance (local or MongoDB Atlas connection string)
+- **Node.js**: 22+ (`>=20.0.0` supported)
+- **npm**: 10+
+- **MongoDB**: Local replica set or MongoDB Atlas URI
 
-### Setup & Installation
+### Installation & Verification
 ```bash
-# 1. Install all monorepo dependencies
+# 1. Install dependencies
 npm ci
 
 # 2. Configure environment variables
 cp .env.example .env
-# Edit .env with your MONGODB_URI and JWT secrets
+# Edit .env with your MONGODB_URI, JWT secrets, ENCRYPTION_KEY_HEX, and Google OAuth credentials
 
-# 3. Run typecheck across all workspaces
+# 3. Typecheck all workspaces
 npm run typecheck
 
 # 4. Run automated test suite
 npm test
 
-# 5. Build all packages and applications
+# 5. Build all workspaces
 npm run build
 ```
 
-### Running Applications Locally
-
+### Running Services Locally
 ```bash
-# Start backend API (Port 4000)
-npm --workspace=@rgs-ledger/api run dev
-
-# Start Merchant Dashboard (Port 3001)
-npm --workspace=@rgs-ledger/merchant-dashboard run dev
-
-# Start Hosted Checkout (Port 3002)
-npm --workspace=@rgs-ledger/hosted-checkout run dev
+npm --workspace=@nexvrapay/api run dev                 # API (http://localhost:4000)
+npm --workspace=@nexvrapay/public-website run dev      # Public Website (http://localhost:3000)
+npm --workspace=@nexvrapay/merchant-dashboard run dev  # Merchant Dashboard (http://localhost:3001)
+npm --workspace=@nexvrapay/hosted-checkout run dev     # Hosted Checkout (http://localhost:3002)
+npm --workspace=@nexvrapay/admin-dashboard run dev     # Admin Dashboard (http://localhost:3003)
+npm --workspace=@nexvrapay/developer-portal run dev    # Developer Portal (http://localhost:3004)
 ```
 
 ---
 
-## Security & Verification Standards
+## Environment Variable & MongoDB Configuration
 
-- **Tenant Isolation**: Mandatory `merchantId` scoping on all queries.
-- **Password Hashing**: Node native `scryptSync` with cryptographic salt and `timingSafeEqual`.
-- **JWT & Tokens**: Short-lived access tokens (15m) + single-use refresh token rotation with SHA-256 hash storage.
-- **Amount Safety**: Financial values strictly persisted as positive integer **paise** to eliminate floating-point precision hazards.
+All environment variables are validated at API startup via Zod (`packages/validation/src/index.ts`). See [`.env.example`](.env.example) and [`ENVIRONMENT_MIGRATION.md`](ENVIRONMENT_MIGRATION.md) for the complete variable reference.
+
+- **MongoDB**: Multi-document ACID transactions are used for payment matching and transactional outbox writes (`outbox_events`). Production deployments must **not** rename existing databases or collections (e.g., `rgs_ledger`).
+
+---
+
+## Payment Lifecycle & Dual-Source Verification Methodology
+
+1. **Statuses**: `PENDING` → `PARTIAL_SUCCESS` → `SUCCESS` (or `REVIEW_REQUIRED`, `EXPIRED`, `RECONCILIATION_REQUIRED`).
+2. **Dual-Source Requirement**: Both an authorized **Email** bank credit alert and an **Android Companion** push notification must match the same payment request and bank transaction (UTR) to reach `SUCCESS`.
+3. **No Promotion on Timeout**: Expiry never promotes `PARTIAL_SUCCESS` to `SUCCESS`.
+4. **One Transaction = One Payment**: A single UTR can never satisfy multiple payment requests.
+5. **Email Channel Identity**: Gmail and Outlook belong to the same email channel; receiving both does not replace the Android Companion requirement.
+6. **Deduplication**: Duplicate UTRs or raw payload hashes are marked `DUPLICATE`.
+
+---
+
+## Gmail, Outlook & Android Companion Setup
+
+- **Gmail Integration**: Uses Google OAuth 2.0 with `https://www.googleapis.com/auth/gmail.readonly` and `userinfo.email` scopes. Callback URI: `https://api.nexvrapay.online/v1/integrations/gmail/callback`. OAuth tokens are encrypted at rest with AES-256-GCM.
+- **Outlook Integration**: Email evidence channel architecture supports Outlook credit-alert parsing alongside Gmail.
+- **Android Companion**: Native Kotlin `NotificationListenerService` (`com.rgsledger.companion`, preserved for in-place APK upgrades) captures bank/UPI credit notifications, stores them in local Room SQLite, and syncs with exponential backoff to `https://api.nexvrapay.online`.
+
+---
+
+## Merchant API & Webhook Integration
+
+- **Authentication**: Dual headers `X-API-Key` (`rgs_live_...` / `rgs_test_...`) and `X-API-Secret` (`rgs_sec_live_...` / `rgs_sec_test_...`).
+- **SDK**: Use `@nexvrapay/sdk` (`NexvraPayClient`).
+- **Webhooks**: Verify `X-NexvraPay-Signature` / webhook HMAC-SHA256 signatures using `NexvraPayClient.verifyWebhookSignature(rawBody, signatureHeader, secret)`.
+
+---
+
+## Security Architecture
+
+- `helmet` security headers and per-IP/tenant rate limiting.
+- Explicit `ALLOWED_CORS_ORIGINS` allowlist (no wildcard `*` in production).
+- `HttpOnly`, `Secure` (in production), `SameSite=Strict` refresh token cookies scoped strictly to the API origin.
+- AES-256-GCM encryption at rest for OAuth tokens and SHA-256 hashing for API secrets (`crypto.timingSafeEqual`).
+- Strict `merchantId` tenant isolation on all queries.
+- Redacted JSON structured logging.
+
+---
+
+## Known Limitations
+
+- **iOS Sandbox Limitation**: Apple iOS prohibits third-party apps from reading notifications from other apps. The iOS companion build is limited to merchant dashboard viewing and device status reporting; Android is required for push notification evidence capture.
+- **Non-Custodial**: NexvraPay cannot initiate refunds, chargebacks, or settlements.
+
+---
+
+## Deployment
+
+- **Frontends**: Vercel (custom domains `nexvrapay.online`, `app.nexvrapay.online`, `admin.nexvrapay.online`, `checkout.nexvrapay.online`, `docs.nexvrapay.online`).
+- **Backend API**: Render (`infrastructure/deployment/render.yaml`).
+- **Cron Scheduler**: Cloudflare Worker (`infrastructure/scheduler/wrangler.toml`).
+- See [`DOMAIN_MIGRATION.md`](DOMAIN_MIGRATION.md) and [`ENVIRONMENT_MIGRATION.md`](ENVIRONMENT_MIGRATION.md) for the full production cutover and rollback checklist.
+
+---
+
+## Contributing, License & Developer Information
+
+- **Contributing**: Fork `https://github.com/DevRajivSharma/NexvraPay`, branch from `Master`, ensure `npm run typecheck`, `npm test`, and `npm run build` pass, and open a Pull Request.
+- **License**: `UNLICENSED` (Private / Proprietary — see `package.json`).
+- **Developer**: Rajiv Sharma — [GitHub](https://github.com/DevRajivSharma/NexvraPay)

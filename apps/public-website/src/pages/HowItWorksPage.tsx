@@ -11,19 +11,19 @@ export const HowItWorksPage: React.FC<HowItWorksPageProps> = ({ onNavigate: _onN
       step: 1,
       title: 'Merchant Registration',
       subtitle: 'Create your merchant profile and establish security credentials.',
-      detail: 'Register with your business email and secure password. RGS Ledger issues JWT access sessions with HttpOnly refresh-token rotation to keep sessions protected.'
+      detail: 'Register with your business email and secure password. NexvraPay issues JWT access sessions with HttpOnly refresh-token rotation to keep sessions protected.'
     },
     {
       step: 2,
       title: 'UPI Receiving Account Configuration',
       subtitle: 'Configure the bank VPA where customer money settles directly.',
-      detail: 'Add your existing merchant UPI ID (e.g., business@bank) and collection bank account suffix. Money goes directly to your bank account; RGS Ledger never touches the funds.'
+      detail: 'Add your existing merchant UPI ID (e.g., business@bank) and collection bank account suffix. Money goes directly to your bank account; NexvraPay never touches the funds.'
     },
     {
       step: 3,
       title: 'Email Evidence Integration (Gmail / Outlook)',
       subtitle: 'Authorize secure, read-only ingestion of incoming credit alerts.',
-      detail: 'Connect your merchant Gmail account via official Google OAuth with restricted read-only access. When your bank sends an email alert (e.g., "A/c *0562 credited by Rs 1500.00"), RGS Ledger captures it.'
+      detail: 'Connect your merchant Gmail account via official Google OAuth with restricted read-only access. When your bank sends an email alert (e.g., "A/c *0562 credited by Rs 1500.00"), NexvraPay captures it.'
     },
     {
       step: 4,
@@ -35,7 +35,7 @@ export const HowItWorksPage: React.FC<HowItWorksPageProps> = ({ onNavigate: _onN
       step: 5,
       title: 'Template Configuration (Independent Channels)',
       subtitle: 'Define regex extractors for your bank’s exact SMS and email formats.',
-      detail: 'Banks format alerts differently. RGS Ledger uses separate template engines for Email and Android channels to reliably extract amount (in paise), UTR / RRN, account suffix, and timestamp.'
+      detail: 'Banks format alerts differently. NexvraPay uses separate template engines for Email and Android channels to reliably extract amount (in paise), UTR / RRN, account suffix, and timestamp.'
     },
     {
       step: 6,
@@ -80,7 +80,7 @@ export const HowItWorksPage: React.FC<HowItWorksPageProps> = ({ onNavigate: _onN
           How Evidence Matching Works
         </h1>
         <p style={{ fontSize: '16px', lineHeight: 1.6, color: '#4B5563', margin: 0 }}>
-          RGS Ledger reconciles payments through automated dual-source evidence verification. Here is the complete merchant journey from initial onboarding to automated reconciliation.
+          NexvraPay reconciles payments through automated dual-source evidence verification. Here is the complete merchant journey from initial onboarding to automated reconciliation.
         </p>
       </div>
 
@@ -124,7 +124,7 @@ export const HowItWorksPage: React.FC<HowItWorksPageProps> = ({ onNavigate: _onN
           Understanding Payment Statuses
         </h2>
         <p style={{ fontSize: '14px', color: '#6B7280', margin: '0 0 24px 0' }}>
-          RGS Ledger strictly enforces an evidence-based state machine. Statuses reflect genuine evidence arrival:
+          NexvraPay strictly enforces an evidence-based state machine. Statuses reflect genuine evidence arrival:
         </p>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '16px' }}>

@@ -8,7 +8,7 @@ import {
   TemplateLifecycleStatus,
   TransactionType,
   EvidenceTemplate
-} from '@rgs-ledger/shared-types';
+} from '@nexvrapay/shared-types';
 import { TemplateManager } from '../templates/template-manager.js';
 import { BankEmailCandidateFilter } from '../integrations/bank-email-filter.js';
 

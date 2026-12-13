@@ -5,7 +5,7 @@ import {
   EvidenceChannel,
   EvidenceStatus,
   PaymentStatus
-} from '@rgs-ledger/shared-types';
+} from '@nexvrapay/shared-types';
 import {
   EvidenceIngestionService,
   IEvidenceIngestionRepository

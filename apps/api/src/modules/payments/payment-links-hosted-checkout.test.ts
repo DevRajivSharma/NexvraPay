@@ -1,9 +1,9 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { EnvironmentSchema } from '@rgs-ledger/validation';
+import { EnvironmentSchema } from '@nexvrapay/validation';
 import { config } from '../../config/index.js';
 import { PaymentLinkService } from './payment-link.service.js';
-import { PaymentLinkStatus } from '@rgs-ledger/shared-types';
+import { PaymentLinkStatus } from '@nexvrapay/shared-types';
 
 describe('Phase 5A.2 — Part A: Hosted Checkout URL & Payment Link Configuration', () => {
   const merchantId = 'mer_phase5a2_test';

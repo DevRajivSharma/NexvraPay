@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
 import { PaymentService, IPaymentRepository } from './index.js';
-import { PaymentStatus } from '@rgs-ledger/shared-types';
+import { PaymentStatus } from '@nexvrapay/shared-types';
 import { MerchantBankAccountModel } from '../../database/models.js';
 
 class MockPaymentRepository implements IPaymentRepository {

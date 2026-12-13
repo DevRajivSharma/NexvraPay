@@ -1,7 +1,7 @@
 import { Router, Response } from 'express';
 import { requireAuth, requireScope, AuthenticatedRequest } from '../../middleware/auth.js';
 import { defaultApiKeyService } from './api-key.service.js';
-import { ApiResponse } from '@rgs-ledger/api-contracts';
+import { ApiResponse } from '@nexvrapay/api-contracts';
 
 export * from './api-key.service.js';
 

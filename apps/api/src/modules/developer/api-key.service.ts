@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { ApiCredentialModel, AuditLogModel } from '../../database/models.js';
-import { CreateApiKeySchema } from '@rgs-ledger/validation';
-import { ApiKeyDto, CreateApiKeyResponse, RotateApiKeyResponse } from '@rgs-ledger/api-contracts';
+import { CreateApiKeySchema } from '@nexvrapay/validation';
+import { ApiKeyDto, CreateApiKeyResponse, RotateApiKeyResponse } from '@nexvrapay/api-contracts';
 
 export class ApiKeyService {
   /**

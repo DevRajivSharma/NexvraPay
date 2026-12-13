@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { CreatePaymentLinkSchema, InitiateLinkPaymentSchema } from '@rgs-ledger/validation';
-import { PaymentLinkStatus } from '@rgs-ledger/shared-types';
+import { CreatePaymentLinkSchema, InitiateLinkPaymentSchema } from '@nexvrapay/validation';
+import { PaymentLinkStatus } from '@nexvrapay/shared-types';
 
 describe('Phase 3A: Payment Links Domain & Validation', () => {
   it('validates a fixed-amount reusable payment link input', () => {

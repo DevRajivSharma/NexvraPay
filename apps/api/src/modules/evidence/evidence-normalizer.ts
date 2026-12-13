@@ -4,7 +4,7 @@ import {
   TransactionType,
   getEvidenceChannel,
   NormalizedEvidence
-} from '@rgs-ledger/shared-types';
+} from '@nexvrapay/shared-types';
 import { EvidenceSecurity } from './evidence-security.js';
 
 export interface RawEvidenceInput {

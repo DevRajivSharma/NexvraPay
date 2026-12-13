@@ -1,8 +1,8 @@
 import { Router, Request, Response } from 'express';
 import { PaymentRequestModel } from '../../database/models.js';
-import { PaymentStatus } from '@rgs-ledger/shared-types';
+import { PaymentStatus } from '@nexvrapay/shared-types';
 import { buildIntentLinks } from 'upipay';
-import { ApiResponse, PublicCheckoutDetails } from '@rgs-ledger/api-contracts';
+import { ApiResponse, PublicCheckoutDetails } from '@nexvrapay/api-contracts';
 import { defaultPaymentLinkService } from '../payments/payment-link.service.js';
 
 const router = Router();
@@ -134,7 +134,7 @@ router.get('/:reference', async (req: Request, res: Response, next) => {
       description: payment.description,
       expiresAt: payment.expiresAt.toISOString(),
       isExpired,
-      disclosure: 'Non-custodial UPI: money transfers directly to the merchant bank account. RGS Ledger does not hold funds.'
+      disclosure: 'Non-custodial UPI: money transfers directly to the merchant bank account. NexvraPay does not hold funds.'
     };
 
     const response: ApiResponse<PublicCheckoutDetails> = {

@@ -1,9 +1,9 @@
 import crypto from 'crypto';
 import { PaymentLinkModel, PaymentRequestModel, MerchantBankAccountModel, AuditLogModel, findMerchantByIdDefensive } from '../../database/models.js';
-import { CreatePaymentLinkSchema, InitiateLinkPaymentSchema } from '@rgs-ledger/validation';
-import { PaymentLinkStatus, PaymentStatus } from '@rgs-ledger/shared-types';
-import { PaymentLinkDto, PublicPaymentLinkDetails } from '@rgs-ledger/api-contracts';
-import { UpiAdapterFactory } from '@rgs-ledger/upi-adapter';
+import { CreatePaymentLinkSchema, InitiateLinkPaymentSchema } from '@nexvrapay/validation';
+import { PaymentLinkStatus, PaymentStatus } from '@nexvrapay/shared-types';
+import { PaymentLinkDto, PublicPaymentLinkDetails } from '@nexvrapay/api-contracts';
+import { UpiAdapterFactory } from '@nexvrapay/upi-adapter';
 import { buildIntentLinks } from 'upipay';
 import { config } from '../../config/index.js';
 

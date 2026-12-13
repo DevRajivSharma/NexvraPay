@@ -66,17 +66,19 @@ android {
 
     buildTypes {
         debug {
-            def devApiUrl = System.getenv("RGS_DEV_API_URL") ?:
+            def devApiUrl = System.getenv("NEXVRAPAY_DEV_API_URL") ?:
+                            System.getenv("RGS_DEV_API_URL") ?:
                             (project.hasProperty("RGS_DEV_API_URL") ? project.property("RGS_DEV_API_URL") : null) ?:
-                            "https://api.rgsledger.rajivsharma.online"
+                            "https://api.nexvrapay.online"
             buildConfigField "String", "DEFAULT_API_URL", "\"${devApiUrl.trim().replaceAll('/+$', '')}\""
             signingConfig signingConfigs.debug
         }
         release {
-            def candidateProdUrl = System.getenv("RGS_API_URL") ?:
+            def candidateProdUrl = System.getenv("NEXVRAPAY_API_URL") ?:
+                                   System.getenv("RGS_API_URL") ?:
                                    signingProps.getProperty("RGS_API_URL") ?:
                                    (project.hasProperty("RGS_API_URL") ? project.property("RGS_API_URL") : null) ?:
-                                   "https://api.rgsledger.rajivsharma.online"
+                                   "https://api.nexvrapay.online"
 
             // Production APK must never default to private or local loopback addresses
             def isLocalOrPrivate = candidateProdUrl.contains("localhost") ||
@@ -84,7 +86,7 @@ android {
                                    candidateProdUrl.contains("10.") ||
                                    candidateProdUrl.contains("192.168.")
 
-            def prodApiUrl = isLocalOrPrivate ? "https://api.rgsledger.rajivsharma.online" : candidateProdUrl.trim().replaceAll('/+$', '')
+            def prodApiUrl = isLocalOrPrivate ? "https://api.nexvrapay.online" : candidateProdUrl.trim().replaceAll('/+$', '')
             buildConfigField "String", "DEFAULT_API_URL", "\"${prodApiUrl}\""
 
             if (signingConfigs.release.storeFile != null && signingConfigs.release.storeFile.exists()) {

@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 
 /**
- * Custom Error Classes for RGS Ledger SDK
+ * Custom Error Classes for NexvraPay SDK
  */
 export class RgsError extends Error {
   public readonly code: string;
@@ -47,7 +47,7 @@ export class ValidationError extends RgsError {
 }
 
 export class ApiConnectionError extends RgsError {
-  constructor(message = 'Unable to connect to RGS Ledger API', details?: unknown) {
+  constructor(message = 'Unable to connect to NexvraPay API', details?: unknown) {
     super(message, 'API_CONNECTION_ERROR', 0, details);
     this.name = 'ApiConnectionError';
   }
@@ -72,9 +72,9 @@ export interface WebhookVerificationResult {
 }
 
 /**
- * RGS Ledger Node.js SDK Client
+ * NexvraPay Node.js SDK Client
  */
-export class RgsLedgerClient {
+export class NexvraPayClient {
   private readonly keyId: string;
   private readonly secret: string;
   private readonly baseUrl: string;
@@ -125,7 +125,7 @@ export class RgsLedgerClient {
         method,
         headers: {
           'Content-Type': 'application/json',
-          'User-Agent': 'rgs-ledger-node-sdk/0.1.0',
+          'User-Agent': 'nexvrapay-node-sdk/0.1.0',
           'X-API-Key': this.keyId,
           'X-API-Secret': this.secret
         },
@@ -169,7 +169,7 @@ export class RgsLedgerClient {
       if (err.name === 'AbortError') {
         throw new ApiConnectionError(`Request timed out after ${this.timeoutMs}ms`);
       }
-      throw new ApiConnectionError(err.message || 'Failed to communicate with RGS Ledger API', err);
+      throw new ApiConnectionError(err.message || 'Failed to communicate with NexvraPay API', err);
     }
   }
 
@@ -325,7 +325,7 @@ export class RgsLedgerClient {
       secret: string,
       toleranceSeconds = 300
     ): WebhookVerificationResult => {
-      return RgsLedgerClient.verifyWebhookSignature(rawPayload, signatureHeader, secret, toleranceSeconds);
+      return NexvraPayClient.verifyWebhookSignature(rawPayload, signatureHeader, secret, toleranceSeconds);
     }
   };
 
@@ -384,4 +384,6 @@ export class RgsLedgerClient {
   }
 }
 
-export default RgsLedgerClient;
+/** @deprecated Use NexvraPayClient */
+export const RgsLedgerClient = NexvraPayClient;
+export default NexvraPayClient;

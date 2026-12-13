@@ -49,7 +49,7 @@ class DevicePreferences(context: Context) {
     }
 
     companion object {
-        const val PRODUCTION_API_URL = "https://api.rgsledger.rajivsharma.online"
+        const val PRODUCTION_API_URL = "https://api.nexvrapay.online"
         private const val KEY_DEVICE_ID = "device_id"
         private const val KEY_DEVICE_TOKEN = "device_token"
         private const val KEY_MERCHANT_ID = "merchant_id"

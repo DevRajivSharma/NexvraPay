@@ -24,16 +24,19 @@
     "isolatedModules": true,
     "baseUrl": ".",
     "paths": {
-      "@rgs-ledger/shared-types": ["packages/shared-types/src/index.ts"],
-      "@rgs-ledger/shared-types/*": ["packages/shared-types/src/*"],
-      "@rgs-ledger/api-contracts": ["packages/api-contracts/src/index.ts"],
-      "@rgs-ledger/api-contracts/*": ["packages/api-contracts/src/*"],
-      "@rgs-ledger/validation": ["packages/validation/src/index.ts"],
-      "@rgs-ledger/validation/*": ["packages/validation/src/*"],
-      "@rgs-ledger/ui": ["packages/ui/src/index.tsx"],
-      "@rgs-ledger/ui/*": ["packages/ui/src/*"],
-      "@rgs-ledger/upi-adapter": ["packages/upi-adapter/src/index.ts"],
-      "@rgs-ledger/upi-adapter/*": ["packages/upi-adapter/src/*"]
+      "@nexvrapay/shared-types": ["packages/shared-types/src/index.ts"],
+      "@nexvrapay/shared-types/*": ["packages/shared-types/src/*"],
+      "@nexvrapay/api-contracts": ["packages/api-contracts/src/index.ts"],
+      "@nexvrapay/api-contracts/*": ["packages/api-contracts/src/*"],
+      "@nexvrapay/validation": ["packages/validation/src/index.ts"],
+      "@nexvrapay/validation/*": ["packages/validation/src/*"],
+      "@nexvrapay/ui": ["packages/ui/src/index.tsx"],
+      "@nexvrapay/ui/urls": ["packages/ui/src/urls.ts"],
+      "@nexvrapay/ui/*": ["packages/ui/src/*"],
+      "@nexvrapay/upi-adapter": ["packages/upi-adapter/src/index.ts"],
+      "@nexvrapay/upi-adapter/*": ["packages/upi-adapter/src/*"],
+      "@nexvrapay/sdk": ["packages/sdk/src/index.ts"],
+      "@nexvrapay/sdk/*": ["packages/sdk/src/*"]
     }
   }
 }

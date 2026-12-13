@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
-import { RegisterInputSchema, LoginInputSchema } from '@rgs-ledger/validation';
+import { RegisterInputSchema, LoginInputSchema } from '@nexvrapay/validation';
 
 describe('Phase 4B: Public Website & Merchant Registration Validation', () => {
   it('validates correct merchant registration payload', () => {

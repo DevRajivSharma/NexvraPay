@@ -1,0 +1,738 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0A1628">
+<title>One Payment, Two Signals | NexvraPay</title>
+<link rel="icon" href="assets/brand/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="assets/brand/favicon-32x32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="assets/brand/icon-192x192.png" sizes="192x192" type="image/png">
+<link rel="icon" href="assets/brand/icon-512x512.png" sizes="512x512" type="image/png">
+<link rel="apple-touch-icon" href="assets/brand/apple-touch-icon.png">
+<style>
+:root{--ink:#0a1628;--black:#070e1c;--blue:#0052ff;--cyan:#00c8ff;--indigo:#5b46f6;--white:#f8fafc;--ui:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--mono:"Cascadia Mono",Consolas,monospace}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--black);color:var(--white);font-family:var(--ui)}
+button,input{font:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+#stage{width:1920px;height:1080px;position:fixed;left:50%;top:50%;overflow:hidden;isolation:isolate;transform:translate(-50%,-50%) scale(var(--fit,1));transform-origin:center;background:var(--black)}
+#world{width:100%;height:100%;position:absolute;inset:0;transform-origin:center;overflow:visible}
+.backdrop{position:absolute;inset:-220px;background:linear-gradient(156deg,#070e1c 12%,#0a1628 43%,#102946 85%,#111833);overflow:hidden}
+.light{position:absolute;inset:9% 0;background:radial-gradient(ellipse 39% 42% at 75% 62%,#0052ff56,transparent 79%),radial-gradient(ellipse 28% 31% at 78% 31%,#5b46f644,transparent 81%),radial-gradient(ellipse 30% 28% at 87% 80%,#00c8ff32,transparent 80%);will-change:transform}
+.horizon{position:absolute;inset:0;background:radial-gradient(ellipse 48% 13% at 61% 76%,#2866c03d,transparent 78%),radial-gradient(ellipse 35% 14% at 83% 71%,#00c8ff19,transparent 85%);opacity:.8}
+#optics{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.vignette{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 74% 77% at 52% 48%,transparent 46%,#0207126e 100%)}
+.grain{position:absolute;inset:0;pointer-events:none;background:url(assets/grain.png) repeat;mix-blend-mode:soft-light;opacity:.17}
+.hud{position:absolute;inset:67px 92px auto;z-index:12;display:flex;align-items:center;justify-content:space-between;pointer-events:none;opacity:0}
+.brand-lock{--logo-h:44px;display:inline-flex;align-items:center;gap:calc(var(--logo-h) * .25);flex:none;line-height:1}
+.brand-symbol,.word{height:var(--logo-h);width:auto;max-width:none;object-fit:contain;display:block;flex:none}
+.brand-symbol.symbol-foreground{height:calc(var(--logo-h) * 1.96);margin:calc(var(--logo-h) * -.48) calc(var(--logo-h) * -.432)}
+.word{height:calc(var(--logo-h) * .68)}
+.mini-brand{--logo-h:45px}
+.hud .mini-brand{--logo-h:49px}
+.demo-tag{color:#d5e4fa;font-size:26px;font-weight:550;padding:11px 19px;border:1px solid #a6c7fc44;border-radius:100px;background:#112544a0;letter-spacing:.005em}
+.demo-tag::before{content:"";display:inline-block;background:#93c5fd;width:8px;height:8px;border-radius:50%;vertical-align:3px;margin-right:12px}
+.shot{position:absolute;inset:0;visibility:hidden;pointer-events:none;perspective:1800px;transform-style:preserve-3d}
+.shot h1,.shot h2,.shot p{margin:0}
+.copy{position:absolute;z-index:3;font-family:var(--ui);font-weight:650;letter-spacing:-.064em;font-size:102px;line-height:1.03}
+.copy .line{display:block;overflow:visible}
+.copy .line>span{display:inline-block;will-change:transform}
+.copy .tone{color:#9edcff}
+.ico{width:1em;height:1em;display:inline-block;flex:none;vertical-align:-.13em;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.card{position:absolute;background:#f9fafb;color:#111827;border:1px solid #e4edff;border-radius:28px;box-shadow:0 6px 16px #0002,0 40px 112px #02071185,0 0 0 1px #ffffff17;transform-style:preserve-3d}
+.glass{border:1px solid #7b9cd56b;background:linear-gradient(153deg,#1a3158f0,#0a1628ee 86%);color:var(--white);box-shadow:inset 0 1px 0 #cfe1ff32,0 24px 80px #030a1b9c;border-radius:28px}
+.status{display:inline-flex;align-items:center;gap:10px;border:1px solid;white-space:nowrap;font-weight:750;border-radius:100px;padding:10px 16px;font-size:22px;line-height:1.15}
+.status:before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
+.pending{background:#fef3c7;color:#854d0e;border-color:#fde68a}
+.partial{background:#dbeafe;color:#1e40af;border-color:#bfdbfe}
+.success{background:#d1fae5;color:#065f46;border-color:#a7f3d0}
+.review{background:#fff1df;color:#9a4e05;border-color:#f6d19e}
+.tabular{font-variant-numeric:tabular-nums}
+.floor-glow{position:absolute;width:1040px;height:185px;left:786px;top:792px;transform:rotate(-10deg);background:radial-gradient(ellipse,#00c8ff37 0%,#0052ff26 40%,transparent 72%);pointer-events:none}
+
+/* Official symbol and matched wordmark assets. Motion applies only translation, uniform scale and masking. */
+.brand-light{position:absolute;left:268px;top:108px;width:1400px;height:834px;background:radial-gradient(ellipse 37% 35% at 46% 54%,#0052ff2a,transparent 77%),radial-gradient(ellipse 33% 34% at 72% 51%,#5b46f627,transparent 79%);pointer-events:none}
+.brand-platform{position:absolute;left:407px;top:679px;width:1106px;height:157px;background:radial-gradient(ellipse,#00c8ff2c,transparent 70%);transform:rotate(-8deg)}
+.hero-lock,.end-lock{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%)}
+.hero-lock{--logo-h:222px}
+.brand-rule{position:absolute;left:610px;top:704px;width:700px;height:1px;background:linear-gradient(90deg,transparent,#00c8ff8c 42%,#5b46f663 64%,transparent)}
+.end-lock{--logo-h:204px;top:46%}
+.address{position:absolute;left:50%;top:64%;transform:translateX(-50%);font:600 45px/1 var(--ui);letter-spacing:-.037em;color:#b8e8ff;white-space:nowrap;text-decoration:none;pointer-events:auto}
+.end-rule{position:absolute;left:50%;top:60%;width:390px;height:1px;transform:translateX(-50%);background:linear-gradient(90deg,transparent,#00c8ff88,#5b46f678,transparent)}
+
+/* Merchant request and customer checkout */
+#checkout .copy{left:141px;top:321px;width:760px}
+.request{position:absolute;left:792px;top:645px;width:298px;padding:26px 26px 27px;z-index:4}
+.request strong,.request small{display:block}
+.request small{color:#a9c8f4;font-size:21px;margin-bottom:9px}
+.request strong{font-size:30px;line-height:1.15}
+.request .created{margin-top:18px;font-size:21px;color:#b8d5ff;display:flex;align-items:center;gap:8px}
+.checkout{left:1116px;top:165px;width:534px;height:770px;z-index:3;overflow:hidden;text-align:center}
+.checkout-head{padding:25px 24px 17px;border-bottom:1px solid #e6eaf2;background:#fff}
+.checkout-brand{height:57px;padding:0 22px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #e6edf6;background:#fff}
+.checkout-brand .mini-brand{--logo-h:34px}
+.product-host{color:#465977;font-size:21px;font-weight:570;letter-spacing:-.023em}
+.checkout-head .merchant-label{font-size:19px;color:#637289;font-weight:740;letter-spacing:.09em;text-transform:uppercase}
+.checkout-head h2{font-size:33px;font-weight:760;margin-top:3px;letter-spacing:-.04em}
+.checkout-head .order{font-size:18px;color:#64748b;margin-top:5px}
+.checkout-head .amount{font-size:56px;font-weight:800;letter-spacing:-.055em;line-height:1.07;margin:9px 0 12px}
+.qr-zone{height:310px;position:relative;display:grid;align-content:center;justify-items:center;gap:9px}
+.qr-frame{position:relative;overflow:hidden;width:254px;height:254px;background:white;border:1px solid #dce5f1;border-radius:18px;padding:13px;box-shadow:0 6px 20px #10224314}
+.qr-frame img{display:block;width:100%;height:100%}
+.scan-line{position:absolute;left:10px;right:10px;height:4px;top:12px;opacity:0;background:var(--blue);box-shadow:0 0 21px 5px #00c8ff92}
+.qr-cue{color:#344863;font-size:23px;font-weight:650}
+.checkout-foot{background:#fff;border-top:1px solid #e9eef6;padding:13px 28px;color:#51627a;font-size:19px}
+.upi-button{border-radius:10px;padding:10px;background:var(--blue);color:var(--white);font-size:22px;font-weight:740;margin-top:8px}
+
+/* Direct UPI path */
+#direct .copy{left:135px;top:355px;width:760px;font-size:98px}
+.bank-motion{position:absolute;inset:0}
+.customer{left:864px;top:560px;width:304px;padding:27px;color:#eaf3ff;z-index:2}
+.customer-icon,.bank-icon,.evidence-icon{width:72px;height:72px;border-radius:17px;background:#dbeafe;color:#1e4ca4;display:grid;place-items:center;font-size:43px;flex:none}
+.customer-icon{width:58px;height:58px;font-size:35px;background:#2d5080;color:#d7e9ff;margin-bottom:13px}
+.customer strong,.customer span{display:block}
+.customer strong{font-size:28px;letter-spacing:-.035em}
+.customer .tag,.bank .tag{margin-top:7px;color:#9fc2f6;font-size:23px}
+.bank{left:1223px;top:263px;width:550px;min-height:371px;padding:37px 39px;z-index:2}
+.bank .bank-icon{margin-bottom:24px}
+.bank h2{font-size:40px;letter-spacing:-.046em;margin-bottom:4px}
+.bank .amount{font-size:58px;font-weight:790;letter-spacing:-.055em;margin-top:23px;padding-top:19px;border-top:1px solid #8eb8fc3d}
+.bank .amount small{font-size:22px;color:#a9c7fb;font-weight:550;letter-spacing:0;margin-left:14px}
+.path-art{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.transfer-base,.proof-base{fill:none;stroke:#a9ceff36;stroke-width:3}
+.transfer-progress{fill:none;stroke:#8bbaff;stroke-width:4;filter:drop-shadow(0 0 11px #619bff)}
+.pulse-dot{fill:#e0eeff;filter:drop-shadow(0 0 10px #508bff)}
+.transfer-note{position:absolute;left:1190px;top:726px;font:600 24px/1.1 var(--ui);color:#c2d9ff;letter-spacing:-.01em}
+
+/* The same transaction, with separately matched sources */
+#proof .copy{top:177px;left:0;width:100%;text-align:center;font-size:86px}
+.proof-base{stroke:#9fcaff53;stroke-width:2.5}
+.proof-progress{fill:none;stroke:#97c6ff;stroke-width:4;filter:drop-shadow(0 0 9px #619bff)}
+.proof-led{fill:#dcecff;filter:drop-shadow(0 0 12px #60a5fa)}
+.evidence{top:466px;width:405px;min-height:208px;padding:26px;border-radius:24px;z-index:2;overflow:hidden}
+.evidence.email{left:105px}
+.evidence.android{right:105px}
+.evidence-head{display:flex;align-items:center;gap:15px}
+.evidence-icon{width:55px;height:55px;border-radius:13px;font-size:33px;background:#264d80;color:#bddaff}
+.evidence.android{border-color:#8e7fff83}
+.evidence.android h2{font-size:24px}
+.companion-icon{width:55px;height:55px;border-radius:13px;display:block;flex:none;object-fit:contain}
+#email-path{stroke:#00c8ff}
+#android-path{stroke:#9f91ff;filter:drop-shadow(0 0 9px #5b46f6)}
+#email-dot{fill:#9eefff}
+#android-dot{fill:#d1c8ff}
+.evidence h2{font-size:27px;letter-spacing:-.035em}
+.evidence .sub{color:#b6cbec;font-size:18px;margin-top:2px}
+.evidence .meta{display:flex;align-items:center;justify-content:space-between;border-top:1px solid #8bb9ff38;margin-top:21px;padding-top:17px;font-size:20px;color:#d6e7ff}
+.evidence .match{display:block;font-size:18px;color:#93edcf;margin-top:12px;font-weight:750}
+.proof-order{left:611px;top:353px;width:698px;height:427px;padding:34px 40px;overflow:hidden;z-index:3;background:#f9fbff}
+.proof-top{display:flex;justify-content:space-between;align-items:flex-start;padding-bottom:24px;border-bottom:1px solid #e0e8f5}
+.proof-top small{display:block;color:#536580;font-size:23px;margin-bottom:6px}
+.proof-top strong{font-size:34px;letter-spacing:-.035em}
+.proof-top .amount{font-size:46px;line-height:1.2;letter-spacing:-.052em}
+.proof-status{height:100px;display:grid;place-items:center;position:relative}
+.proof-status .status{grid-area:1/1;font-size:25px;padding:13px 20px}
+.proof-rows{display:grid;gap:12px}
+.proof-row{position:relative;display:flex;align-items:center;justify-content:space-between;background:#edf3fc;min-height:56px;border-radius:10px;padding:0 16px;font-size:23px;font-weight:680}
+.proof-row>span:last-child{position:relative;width:146px;height:31px;text-align:right;font-size:20px;display:grid;align-items:center}
+.proof-row em{grid-area:1/1;font-style:normal;color:#677994}
+.proof-row .matched{color:#067857;font-weight:760}
+.proof-note{position:absolute;z-index:2;top:831px;width:100%;text-align:center;color:#c2d9ff;font-size:25px;letter-spacing:-.023em}
+.proof-bloom{position:absolute;left:445px;top:144px;width:1030px;height:900px;background:radial-gradient(ellipse,#32d9bb55 0%,#3478ff38 37%,transparent 69%);mix-blend-mode:screen;opacity:0}
+.match-frame{position:absolute;left:594px;top:337px;width:732px;height:459px;overflow:visible;opacity:0;z-index:1}
+.match-frame path{fill:none;stroke:url(#match-gradient);stroke-width:4;stroke-dasharray:1 1;stroke-dashoffset:1;filter:drop-shadow(0 0 11px #6cf4dc)}
+.match-frame rect{fill:none;stroke:#9ff7e270;stroke-width:1.5}
+
+/* Merchant dashboard, with its overview, analytics and reconciliation views */
+#dashboard .copy{left:124px;top:359px;width:520px;font-size:87px}
+.dashboard{left:653px;top:224px;width:1140px;height:629px;border-radius:26px;overflow:hidden;z-index:2}
+.dash-head{display:flex;align-items:center;justify-content:space-between;background:#fff;border-bottom:1px solid #e5e7eb;height:84px;padding:0 33px}
+.dash-head .mini-brand{--logo-h:47px}
+.dash-head .shop{color:#51627a;font-size:22px;font-weight:650}
+.dash-nav{height:69px;background:#fff;display:flex;gap:37px;align-items:stretch;padding:0 36px;border-bottom:1px solid #e5e7eb;position:relative}
+.dash-nav span{display:grid;place-items:center;color:#55627a;font-size:23px;font-weight:650}
+.dash-nav .tab-line{position:absolute;bottom:0;left:35px;width:107px;height:3px;background:var(--blue)}
+.dash-view{position:absolute;inset:154px 0 0;padding:32px 36px 38px}
+.dash-view h2{font-size:37px;color:#111827;letter-spacing:-.044em;margin-bottom:22px}
+.overview-table,.dash-chart,.case-table{background:#fff;border:1px solid #e5e7eb;border-radius:17px;overflow:hidden}
+.table-line{display:grid;align-items:center;grid-template-columns:1.01fr .73fr 1.42fr;gap:12px;min-height:69px;padding:0 22px;border-bottom:1px solid #e9eef5;font-size:24px}
+.table-line.th{min-height:54px;background:#f1f5fb;color:#475569;font-size:19px;font-weight:740;letter-spacing:.025em}
+.table-line:last-child{border-bottom:0}
+.table-line.focus-row{background:#effbf7}
+.table-line .status{font-size:18px;padding:8px 11px;justify-self:start}
+.dash-chart{padding:21px 28px 14px}
+.chart-heading{display:flex;align-items:center;justify-content:space-between}
+.chart-heading strong{font-size:25px;letter-spacing:-.022em}
+.chart-legend{display:flex;gap:20px;color:#4b5563;font-size:17px}
+.key::before{display:inline-block;content:"";width:10px;height:10px;background:#60a5fa;margin-right:5px}
+.key.good::before{background:#10b981}
+.bars{display:grid;grid-template-columns:repeat(7,1fr);gap:25px;margin-top:24px;padding:0 19px;border-bottom:1px solid #e8eef5;background:repeating-linear-gradient(0deg,transparent 0 49px,#eef2f8 49px 50px);height:230px}
+.bar-pair{display:flex;align-items:end;justify-content:center;gap:8px;position:relative;padding-bottom:30px;border-bottom:1px solid #e8eef5}
+.bar{height:var(--bar);width:26px;border-radius:5px 5px 0 0;background:#93c5fd;transform-origin:bottom center}
+.bar.ok{background:#10b981}
+.bar-pair span{position:absolute;bottom:5px;color:#5f6f84;font-size:16px}
+.case-table .table-line{grid-template-columns:1fr 1.18fr 1.4fr}
+.case-table .exception-row{background:#fffbeb}
+.case-note{color:#5e6b80;font-size:25px;margin-top:21px!important}
+
+/* Developer portal and automated signature-verified delivery */
+#developer .copy{left:137px;top:347px;font-size:91px;width:690px}
+.developer{left:853px;top:254px;width:913px;height:561px;overflow:hidden;background:#f9fafb;z-index:2}
+.dev-head{background:var(--ink);color:var(--white);height:91px;display:flex;align-items:center;justify-content:space-between;padding:0 32px;font-size:22px;font-weight:660}
+.dev-head .product-host{color:#bfd8f8}
+.dev-body{position:absolute;inset:91px 0 0;display:grid;grid-template-columns:192px 1fr}
+.dev-sidebar{display:flex;flex-direction:column;gap:7px;background:#fff;border-right:1px solid #e4e9f3;padding:22px 12px}
+.dev-sidebar span{padding:12px 12px;border-radius:8px;color:#4b5563;font-size:20px;font-weight:650}
+.dev-sidebar span.active{color:#164797;background:#e9f2ff}
+.dev-view{position:absolute;inset:0 0 0 192px;padding:29px 31px}
+.dev-view h2{font-size:35px;letter-spacing:-.039em;margin-bottom:21px}
+.route{display:flex;align-items:center;gap:16px;background:#eaf2ff;border:1px solid #c9ddff;border-radius:10px;font:650 27px/1.18 var(--mono);padding:13px 15px;color:#11366a;white-space:nowrap}
+.route b{background:var(--blue);color:var(--white);border-radius:6px;font:750 18px/1 var(--ui);padding:8px 10px}
+.api-host{display:block;color:#405776;font:550 20px/1.2 var(--mono);margin:-9px 0 11px}
+.codebox{margin-top:19px;border-radius:13px;background:#0f172a;color:#deebff;padding:22px 24px;font:500 23px/1.37 var(--mono);white-space:pre;overflow:hidden}
+.codebox .keyname{color:#a8c9ff}
+.codebox .value{color:#a2f2d5}
+.event{display:flex;align-items:center;justify-content:space-between;min-height:64px;padding:0 17px;border:1px solid #bbecd9;background:#eafbf4;color:#075b42;border-radius:11px;font:700 26px/1 var(--mono)}
+.event .ico{font-size:29px}
+.destination{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#284769;font-size:20px;font-weight:650;margin-top:16px}
+.destination code{color:#173961;font-family:var(--mono);font-size:20px}
+.destination span{color:#087050;white-space:nowrap}
+
+/* Browser controls stay outside the rendered stage. */
+#controls{position:fixed;z-index:20;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(940px,calc(100% - 24px));padding:10px;display:flex;align-items:center;gap:8px;color:#eff6ff;border:1px solid #647da66b;background:#0b172ce6;border-radius:14px;box-shadow:0 7px 30px #0008;backdrop-filter:blur(14px)}
+#controls button{min-height:38px;border:1px solid #6a88b66b;color:inherit;background:#1a3156;border-radius:7px;padding:5px 10px}
+#controls input{flex:1;min-width:45px;accent-color:#60a5fa}
+#controls output{min-width:99px;text-align:right;font:12px var(--mono);white-space:nowrap}
+:focus-visible{outline:2px solid #93c5fd;outline-offset:3px}
+#load-state{position:fixed;inset:0;display:grid;place-items:center;color:#d8e8ff;font:16px var(--ui);pointer-events:none}
+@media(max-width:540px){#controls{flex-wrap:wrap}#controls input{flex-basis:50%;order:2}#controls output{order:2}#controls button{min-height:35px}}
+</style>
+<script src="assets/gsap.min.js"></script>
+<script src="assets/optics.js"></script>
+</head>
+<body>
+<div id="stage" aria-label="One Payment, Two Signals. A NexvraPay product demonstration.">
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+    <defs></defs>
+    <symbol id="icon-phone" viewBox="0 0 24 24"><rect x="6" y="2.8" width="12" height="18.4" rx="2.4"/><path d="M10.5 18h3"/></symbol>
+    <symbol id="icon-bank" viewBox="0 0 24 24"><path d="M3 9h18l-9-5-9 5Zm2 11h14M6 11v6m4-6v6m4-6v6m4-6v6M3 21h18"/></symbol>
+    <symbol id="icon-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></symbol>
+    <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></symbol>
+    <symbol id="icon-qr" viewBox="0 0 24 24"><path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15h3v3h3m-6 3v-2m6-4v1"/></symbol>
+    <symbol id="icon-bolt" viewBox="0 0 24 24"><path d="m13 2-8 12h6l-1 8 9-12h-6l1-8Z"/></symbol>
+  </svg>
+  <div id="world">
+    <div class="backdrop"><div class="light"></div><div class="horizon"></div></div>
+    <div class="vignette"></div><div class="grain"></div>
+    <canvas id="optics" width="1920" height="1080" aria-hidden="true"></canvas>
+
+    <div class="shot" id="opening">
+      <div class="brand-light"></div><div class="brand-platform"></div><div class="brand-rule"></div>
+      <div class="brand-lock hero-lock"><img class="brand-symbol symbol-foreground" src="assets/brand/android-adaptive-icon.png" width="1024" height="1024" alt=""><img class="word" src="assets/brand/nexvrapay-wordmark-dark.webp" width="1006" height="227" alt="NexvraPay"></div>
+    </div>
+
+    <div class="shot" id="checkout">
+      <div class="floor-glow"></div>
+      <h1 class="copy"><span class="line"><span>Create a UPI</span></span><span class="line tone"><span>checkout</span></span></h1>
+      <div class="request glass"><small>Payment request</small><strong>#NP-DEMO-024</strong><span class="created"><svg class="ico"><use href="#icon-qr"/></svg> QR Generated</span></div>
+      <div class="card checkout">
+        <div class="checkout-brand"><div class="brand-lock mini-brand"><img class="brand-symbol" src="assets/brand/nexvrapay-symbol.webp" width="651" height="594" alt=""><img class="word" src="assets/brand/nexvrapay-wordmark-light.webp" width="1006" height="227" alt="NexvraPay"></div><span class="product-host">checkout.nexvrapay.online</span></div>
+        <div class="checkout-head"><div class="merchant-label">Payment request</div><h2>Studio North</h2><div class="order">Order #NP-DEMO-024</div><div class="amount tabular">₹1,250.00</div><span class="status pending">Pending Payment</span></div>
+        <div class="qr-zone"><div class="qr-frame"><img src="assets/demo-qr.svg" alt="Demonstration QR without any payment URI"><div class="scan-line"></div></div><div class="qr-cue">Scan with any UPI app</div></div>
+        <div class="checkout-foot">Or pay directly on mobile<div class="upi-button">Pay with UPI</div></div>
+      </div>
+    </div>
+
+    <div class="shot" id="direct">
+      <h2 class="copy"><span class="line"><span>Direct to your</span></span><span class="line tone"><span>bank account</span></span></h2>
+      <div class="bank-motion">
+        <svg class="path-art" aria-hidden="true" viewBox="0 0 1920 1080">
+          <path class="transfer-base" d="M 1090 688 C 1250 734 1409 740 1468 627"/>
+          <path class="transfer-progress" id="transfer-path" pathLength="1" d="M 1090 688 C 1250 734 1409 740 1468 627"/>
+          <circle class="pulse-dot" id="transfer-dot" r="8"/>
+        </svg>
+        <div class="card glass customer"><div class="customer-icon"><svg class="ico"><use href="#icon-phone"/></svg></div><strong>Customer’s UPI app</strong><span class="tag">Payment sent</span></div>
+        <div class="card glass bank"><div class="bank-icon"><svg class="ico"><use href="#icon-bank"/></svg></div><h2>Merchant bank account</h2><div class="tag">Linked to merchant UPI ID</div><div class="amount tabular">₹1,250.00 <small>UPI credit</small></div></div>
+        <div class="transfer-note">UPI transfer</div>
+      </div>
+    </div>
+
+    <div class="shot" id="proof">
+      <div class="proof-bloom"></div>
+      <h2 class="copy"><span class="line"><span>Two sources. <span class="tone">One match.</span></span></span></h2>
+      <svg class="path-art" aria-hidden="true" viewBox="0 0 1920 1080">
+        <path class="proof-base" d="M 489 572 C 555 572 574 544 628 544 M 1430 572 C 1364 572 1350 611 1288 611"/>
+        <path class="proof-progress" id="email-path" pathLength="1" d="M 489 572 C 555 572 574 544 628 544"/>
+        <path class="proof-progress" id="android-path" pathLength="1" d="M 1430 572 C 1364 572 1350 611 1288 611"/>
+        <circle class="proof-led" id="email-dot" r="8"/><circle class="proof-led" id="android-dot" r="8"/>
+      </svg>
+      <svg class="match-frame" viewBox="0 0 732 459" aria-hidden="true">
+        <defs><linearGradient id="match-gradient"><stop stop-color="#00c8ff"/><stop offset=".50" stop-color="#b2ffe9"/><stop offset="1" stop-color="#9f91ff"/></linearGradient></defs>
+        <rect x="1" y="1" width="730" height="457" rx="43"/>
+        <path pathLength="1" d="M 2 208 V 44 Q 2 2 44 2 H 688 Q 730 2 730 44 V 209"/>
+        <path pathLength="1" d="M 730 248 V 415 Q 730 457 688 457 H 44 Q 2 457 2 415 V 248"/>
+      </svg>
+      <div class="card glass evidence email"><div class="evidence-head"><span class="evidence-icon"><svg class="ico"><use href="#icon-mail"/></svg></span><div><h2>Bank credit email</h2><p class="sub">Email evidence</p></div></div><div class="meta"><span>UTR •••• 4821</span><strong>₹1,250.00</strong></div><span class="match">✓ Matched</span></div>
+      <div class="card glass evidence android"><div class="evidence-head"><img class="companion-icon" src="assets/brand/android-launcher.png" width="192" height="192" alt=""><div><h2>NexvraPay Companion</h2><p class="sub">Android bank notification</p></div></div><div class="meta"><span>UTR •••• 4821</span><strong>₹1,250.00</strong></div><span class="match">✓ Matched</span></div>
+      <div class="card proof-order">
+        <div class="proof-top"><div><small>Payment request</small><strong>#NP-DEMO-024</strong></div><strong class="amount tabular">₹1,250.00</strong></div>
+        <div class="proof-status"><span class="status pending">Pending Payment</span><span class="status partial">Partial Success (1 Evidence)</span><span class="status success">Verified Success (Dual-Source)</span></div>
+        <div class="proof-rows">
+          <div class="proof-row"><span>Email evidence</span><span><em class="waiting">Awaiting</em><em class="matched">✓ Matched</em></span></div>
+          <div class="proof-row"><span>Android evidence</span><span><em class="waiting">Awaiting</em><em class="matched">✓ Matched</em></span></div>
+        </div>
+      </div>
+      <p class="proof-note">Verification uses matched credit evidence</p>
+    </div>
+
+    <div class="shot" id="dashboard">
+      <div class="floor-glow"></div>
+      <h2 class="copy"><span class="line"><span>Track every</span></span><span class="line tone"><span>payment</span></span></h2>
+      <div class="card dashboard">
+        <div class="dash-head"><div class="brand-lock mini-brand"><img class="brand-symbol" src="assets/brand/nexvrapay-symbol.webp" width="651" height="594" alt=""><img class="word" src="assets/brand/nexvrapay-wordmark-light.webp" width="1006" height="227" alt="NexvraPay"></div><span class="product-host">app.nexvrapay.online</span><span class="shop">Studio North</span></div>
+        <div class="dash-nav"><span>Overview</span><span>Analytics</span><span>Reconciliation</span><div class="tab-line"></div></div>
+        <div class="dash-view overview">
+          <h2>Payment Requests</h2>
+          <div class="overview-table">
+            <div class="table-line th"><span>Order</span><span>Amount</span><span>Status</span></div>
+            <div class="table-line focus-row"><strong>#NP-DEMO-024</strong><span>₹1,250.00</span><span class="status success">Verified Success (Dual-Source)</span></div>
+            <div class="table-line"><strong>#NP-DEMO-025</strong><span>₹840.00</span><span class="status pending">Pending Payment</span></div>
+            <div class="table-line"><strong>#NP-DEMO-026</strong><span>₹960.00</span><span class="status review">Reconciliation Required</span></div>
+          </div>
+        </div>
+        <div class="dash-view analytics">
+          <h2>Merchant Analytics &amp; Reports</h2>
+          <div class="dash-chart">
+            <div class="chart-heading"><strong>Daily Requests vs Verified Volume</strong><div class="chart-legend"><span class="key">Intent requested</span><span class="key good">Verified</span></div></div>
+            <div class="bars" aria-label="Simulated series for requested and verified volume">
+              <div class="bar-pair"><i class="bar" style="--bar:54%"></i><i class="bar ok" style="--bar:39%"></i><span>Mon</span></div>
+              <div class="bar-pair"><i class="bar" style="--bar:71%"></i><i class="bar ok" style="--bar:50%"></i><span>Tue</span></div>
+              <div class="bar-pair"><i class="bar" style="--bar:64%"></i><i class="bar ok" style="--bar:47%"></i><span>Wed</span></div>
+              <div class="bar-pair"><i class="bar" style="--bar:83%"></i><i class="bar ok" style="--bar:69%"></i><span>Thu</span></div>
+              <div class="bar-pair"><i class="bar" style="--bar:70%"></i><i class="bar ok" style="--bar:54%"></i><span>Fri</span></div>
+              <div class="bar-pair"><i class="bar" style="--bar:80%"></i><i class="bar ok" style="--bar:67%"></i><span>Sat</span></div>
+              <div class="bar-pair"><i class="bar" style="--bar:68%"></i><i class="bar ok" style="--bar:58%"></i><span>Sun</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="dash-view recon">
+          <h2>Reconciliation &amp; Exception Cases</h2>
+          <div class="case-table">
+            <div class="table-line th"><span>Order</span><span>Case type</span><span>Case status</span></div>
+            <div class="table-line exception-row"><strong>#NP-DEMO-026</strong><span>Late evidence</span><span class="status review">Open</span></div>
+          </div>
+          <p class="case-note">Evidence arrived after the payment window.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="shot" id="developer">
+      <div class="floor-glow"></div>
+      <h2 class="copy"><span class="line"><span>Integrate with</span></span><span class="line tone"><span>your stack</span></span></h2>
+      <div class="card developer">
+        <div class="dev-head"><div class="brand-lock mini-brand"><img class="brand-symbol symbol-foreground" src="assets/brand/android-adaptive-icon.png" width="1024" height="1024" alt=""><img class="word" src="assets/brand/nexvrapay-wordmark-dark.webp" width="1006" height="227" alt="NexvraPay"></div><span class="product-host">developers.nexvrapay.online</span></div>
+        <div class="dev-body">
+          <div class="dev-sidebar"><span>Overview</span><span class="active" id="nav-api">Payments API</span><span id="nav-hook">Webhooks &amp; HMAC</span></div>
+          <div class="dev-view dev-api">
+            <h2>Create a payment</h2>
+            <span class="api-host">https://api.nexvrapay.online</span>
+            <div class="route"><b>POST</b><span>/api/v1/payments</span></div>
+            <div class="codebox">{<br>  <span class="keyname">"orderId"</span>: <span class="value">"NP-DEMO-024"</span>,<br>  <span class="keyname">"amountPaise"</span>: <span class="value">125000</span><br>}</div>
+          </div>
+          <div class="dev-view dev-hook">
+            <h2>Signed webhook delivery</h2>
+            <div class="event"><span>payment.success</span><svg class="ico"><use href="#icon-bolt"/></svg></div>
+            <div class="codebox">{<br>  <span class="keyname">"event"</span>: <span class="value">"payment.success"</span>,<br>  <span class="keyname">"data"</span>: { <span class="keyname">"status"</span>: <span class="value">"SUCCESS"</span> }<br>}</div>
+            <div class="destination"><code>merchant.example/webhooks</code><span>✓ Delivered</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="shot" id="closing">
+      <div class="brand-light"></div><div class="brand-platform"></div>
+      <div class="brand-lock end-lock"><img class="brand-symbol symbol-foreground" src="assets/brand/android-adaptive-icon.png" width="1024" height="1024" alt=""><img class="word" src="assets/brand/nexvrapay-wordmark-dark.webp" width="1006" height="227" alt="NexvraPay"></div>
+      <div class="end-rule"></div><a class="address" href="https://nexvrapay.online">nexvrapay.online</a>
+    </div>
+  </div>
+  <div class="hud"><div class="brand-lock mini-brand"><img class="brand-symbol symbol-foreground" src="assets/brand/android-adaptive-icon.png" width="1024" height="1024" alt=""><img class="word" src="assets/brand/nexvrapay-wordmark-dark.webp" width="1006" height="227" alt="NexvraPay"></div><span class="demo-tag">Product demo · Simulated data</span></div>
+</div>
+<div id="load-state" role="status">Loading preview…</div>
+<div id="controls" hidden aria-label="Preview controls">
+  <button type="button" id="play">Pause</button>
+  <button type="button" id="restart">Restart</button>
+  <button type="button" id="mute" aria-pressed="false">Sound off</button>
+  <input id="scrub" type="range" min="0" max="2400" value="0" aria-label="Timeline frame">
+  <output id="clock" for="scrub">00.00 / 40 s</output>
+</div>
+<audio id="audio" preload="auto" src="assets/soundtrack.wav"></audio>
+<script>
+(() => {
+  'use strict';
+  const DURATION = 40;
+  const FPS = 60;
+  const $ = (selector) => document.querySelector(selector);
+  const all = (selector) => [...document.querySelectorAll(selector)];
+  const query = new URLSearchParams(location.search);
+  const clean = query.has('clean');
+  const audio = $('#audio');
+  const controls = $('#controls');
+  const scrub = $('#scrub');
+  const playButton = $('#play');
+  const muteButton = $('#mute');
+  const clock = $('#clock');
+  const world = $('#world');
+  const glow = $('.light');
+  const grain = $('.grain');
+  const blurDefinitions = $('svg defs');
+  const svgNamespace = 'http://www.w3.org/2000/svg';
+  let soundsEnabled = false;
+  let audioAttempt = 0;
+  let paintOptics = () => {};
+  let webglAvailable = false;
+  try {
+    paintOptics = window.NexvraOptics.makeOptics($('#optics'));
+    webglAvailable = true;
+  } catch {
+    // The gradients, shadows and perspective cards also work without WebGL.
+    $('#optics').hidden = true;
+  }
+
+  const tl = gsap.timeline({ paused: true, repeat: -1 });
+  const camera = { x: 0, y: 0, zoom: 1.025 };
+  const optics = { x: 0.62, y: -0.3, scale: 1.20, look: 0, turn: 0.12, weight: 0.42, split: 0.2, impact: 0 };
+  const vectors = [
+    ['#transfer-path', '#transfer-dot'],
+    ['#email-path', '#email-dot'],
+    ['#android-path', '#android-dot'],
+  ].map(([pathSelector, dotSelector]) => {
+    const path = $(pathSelector);
+    const dot = $(dotSelector);
+    path.style.strokeDasharray = '1 1';
+    return { path, dot, length: path.getTotalLength(), progress: 0 };
+  });
+  const [transfer, email, android] = vectors;
+
+  function paint(t, updateControls = true) {
+    const breathing = Math.sin(t * Math.PI * 0.4) * 0.005;
+    world.style.transform = 'translate(' + (camera.x + Math.sin(t * 0.57) * 5) + 'px,' + camera.y + 'px) scale(' + (camera.zoom + breathing) + ')';
+    glow.style.transform = 'translate(' + Math.sin(t * 0.45) * 73 + 'px,' + Math.cos(t * 0.27) * 47 + 'px) rotate(' + Math.sin(t * 0.22) * 5 + 'deg)';
+    const grainStep = Math.floor(t * 10 + 0.00001) % 23;
+    grain.style.backgroundPosition = (grainStep * 31) + 'px ' + (grainStep * 47) + 'px';
+    for (const { path, dot, length, progress } of vectors) {
+      path.style.strokeDashoffset = 1 - progress;
+      path.style.opacity = progress > 0 ? 1 : 0;
+      dot.style.opacity = progress > 0 && progress < 1 ? 1 : 0;
+      const point = path.getPointAtLength(progress * length);
+      dot.setAttribute('cx', point.x);
+      dot.setAttribute('cy', point.y);
+    }
+    paintOptics(t, optics);
+    if (!updateControls || controls.hidden) return;
+    scrub.value = Math.round(t * FPS);
+    clock.value = t.toFixed(2).padStart(5, '0') + ' / 40 s';
+    playButton.textContent = tl.paused() ? 'Play' : 'Pause';
+  }
+
+  function shot(id, begin, end) {
+    tl.set(id, { visibility: 'visible' }, begin);
+    if (end < DURATION) tl.set(id, { visibility: 'hidden' }, end);
+  }
+
+  function arrive(selector, at, origin = {}, duration = 0.85) {
+    gsap.set(selector, { opacity: 0 });
+    const start = { opacity: 0, x: 0, y: 65, scale: 0.96, rotateY: 0, rotateX: 0, ...origin };
+    tl.fromTo(selector, start, {
+      opacity: 1, x: 0, y: 0, scale: 1, rotateY: 0, rotateX: 0,
+      duration, ease: 'power3.out', immediateRender: false,
+    }, at);
+  }
+
+  function depart(selector, at, target, duration = 0.4) {
+    tl.to(selector, { ...target, opacity: 0, duration, ease: 'power2.in' }, at);
+  }
+
+  function title(selector, at, out, axis, travel) {
+    for (const [index, line] of all(selector + ' .line > span').entries()) {
+      const id = 'type-blur-' + blurDefinitions.children.length;
+      const filter = document.createElementNS(svgNamespace, 'filter');
+      const blur = document.createElementNS(svgNamespace, 'feGaussianBlur');
+      filter.id = id;
+      filter.setAttribute('x', '-70%');
+      filter.setAttribute('y', '-70%');
+      filter.setAttribute('width', '240%');
+      filter.setAttribute('height', '240%');
+      blur.setAttribute('stdDeviation', '0 0');
+      filter.append(blur);
+      blurDefinitions.append(filter);
+      const directional = axis === 'x' ? '15 1.5' : '1.5 14';
+      const activeFilter = 'url(#' + id + ')';
+      const start = at + index * 0.097;
+      gsap.set(line, { opacity: 0 });
+      tl.set(line, { filter: activeFilter }, start);
+      tl.fromTo(line, { [axis]: travel, opacity: 0 }, {
+        [axis]: 0, opacity: 1, duration: 0.76, ease: 'power3.out', immediateRender: false,
+      }, start);
+      tl.fromTo(blur, { attr: { stdDeviation: directional } }, {
+        attr: { stdDeviation: '0 0' }, duration: 0.36, ease: 'power2.out', immediateRender: false,
+      }, start);
+      tl.set(line, { filter: 'none' }, start + 0.36);
+      const exit = out + index * 0.053;
+      tl.set(line, { filter: activeFilter }, exit);
+      tl.to(line, { [axis]: -travel * 0.75, opacity: 0, duration: 0.31, ease: 'power2.in' }, exit);
+      tl.to(blur, { attr: { stdDeviation: directional }, duration: 0.31, ease: 'power2.in' }, exit);
+      tl.set(line, { filter: 'none' }, exit + 0.31);
+    }
+  }
+
+  function lens(at, duration, x, y, zoom, ease = 'sine.inOut') {
+    tl.to(camera, { x, y, zoom, duration, ease }, at);
+  }
+
+  function lighting(at, duration, values) {
+    tl.to(optics, { ...values, duration, ease: 'sine.inOut' }, at);
+  }
+
+  // The ribbon leads the reveal, with the original wordmark joining along its diagonal.
+  shot('#opening', 0, 3.73);
+  const diagonalClosed = 'polygon(0 0, 0 0, 0 100%, 0 100%)';
+  const diagonalOpen = 'polygon(0 0, 117% 0, 100% 100%, 0 100%)';
+  gsap.set('.hero-lock .brand-symbol', { x: 358, scale: 1.70, opacity: 0.85 });
+  gsap.set('.hero-lock .word', { x: -25, opacity: 0, clipPath: diagonalClosed });
+  tl.to('.hero-lock .brand-symbol', { x: 0, scale: 1, opacity: 1, duration: 1.52, ease: 'power3.inOut' }, 0.15);
+  tl.to('.hero-lock .word', { x: 0, opacity: 1, clipPath: diagonalOpen, duration: 0.85, ease: 'power3.out' }, 1.01);
+  tl.set('.hero-lock .word', { clipPath: 'none' }, 1.86);
+  tl.fromTo('#opening .brand-rule', { scaleX: 0.14, opacity: 0 }, { scaleX: 1, opacity: 0.77, duration: 1.43, ease: 'power2.out', immediateRender: false }, 1.06);
+  lens(0, 2.75, 0, -4, 1.00);
+  lighting(0, 2.85, { x: -0.18, y: -0.22, scale: 1.38, turn: -0.14, weight: 0.34 });
+  depart('.hero-lock .word', 3.12, { x: 67 }, 0.39);
+  depart('.hero-lock .brand-symbol', 3.09, { x: 400, y: -42, scale: 1.36 }, 0.58);
+  depart('#opening .brand-rule', 3.19, { scaleX: 1.6 }, 0.41);
+  tl.to('.hud', { opacity: 1, duration: 0.43, ease: 'power2.out' }, 3.57);
+
+  // QR generation and the anchored checkout. The scan carries the camera forward.
+  shot('#checkout', 3.35, 10.37);
+  title('#checkout .copy', 3.67, 8.16, 'x', -87);
+  arrive('.checkout', 3.51, { x: 192, y: 114, scale: 0.89, rotateY: -16, rotateX: 5 }, 1.04);
+  arrive('.request', 4.13, { x: 126, y: 70, scale: 0.89, rotateY: -15 }, 0.86);
+  gsap.set('.checkout .qr-frame img, .checkout .qr-cue, .checkout .status, .request .created', { opacity: 0 });
+  tl.to('.request .created', { opacity: 1, duration: 0.31 }, 4.77);
+  tl.fromTo('.checkout .qr-frame img', { opacity: 0, scale: 0.78, clipPath: 'inset(0 0 88% 0)' }, {
+    opacity: 1, scale: 1, clipPath: 'inset(0 0 0% 0)', duration: 0.60, ease: 'power2.out', immediateRender: false,
+  }, 4.90);
+  tl.to('.checkout .status, .checkout .qr-cue', { opacity: 1, duration: 0.34 }, 5.18);
+  tl.fromTo('.checkout', { rotateY: 0 }, { rotateY: -3, duration: 3.23, ease: 'sine.inOut', immediateRender: false }, 5.67);
+  lens(3.13, 2.39, -5, -12, 1.04);
+  lens(8.30, 1.14, -60, 16, 1.15, 'power2.inOut');
+  lighting(3.10, 2.34, { x: 5.15, y: -1.24, scale: 1.15, turn: -0.20, weight: 0.18, split: 0.5 });
+  tl.fromTo('.scan-line', { opacity: 0, y: 0 }, { opacity: 1, y: 18, duration: 0.14, immediateRender: false }, 8.93);
+  tl.to('.scan-line', { y: 225, duration: 0.36, ease: 'power1.inOut' }, 9.07);
+  tl.to('.scan-line', { opacity: 0, duration: 0.14 }, 9.43);
+  depart('.request', 9.65, { x: -120, y: 129, rotateY: 23 }, 0.47);
+  depart('.checkout', 9.67, { x: 550, y: 16, scale: 1.13, rotateY: 34 }, 0.48);
+
+  // The direct funds path connects the customer's UPI app and the merchant's bank.
+  shot('#direct', 9.95, 14.49);
+  title('#direct .copy', 10.20, 13.75, 'y', 82);
+  arrive('.customer', 10.07, { x: 130, y: 127, scale: 0.86, rotateY: -12 }, 0.88);
+  arrive('.bank', 10.30, { x: 142, y: -80, scale: 0.85, rotateY: -20 }, 0.88);
+  gsap.set('.bank .amount, .transfer-note', { opacity: 0 });
+  tl.to('.transfer-note', { opacity: 1, duration: 0.32 }, 11.43);
+  tl.to(transfer, { progress: 1, duration: 0.73, ease: 'power1.inOut' }, 11.50);
+  tl.fromTo('.bank .amount', { opacity: 0, y: 13 }, { opacity: 1, y: 0, duration: 0.40, immediateRender: false }, 12.20);
+  tl.to('.bank', { scale: 1.025, duration: 0.48, ease: 'power2.out' }, 12.21);
+  lens(9.52, 0.92, 2, 2, 1.015);
+  lens(11.09, 2.10, -31, 12, 1.055);
+  lighting(9.60, 2.50, { x: 5.28, y: 0.22, scale: 1.4, weight: 0.27, turn: 0.15 });
+  depart('.bank-motion', 13.67, { x: 269, y: -128, rotateY: 17, scale: 0.86 }, 0.54);
+
+  // One matched channel is partial. Only the matching Android alert advances it.
+  shot('#proof', 13.89, 23.76);
+  title('#proof .copy', 14.18, 22.98, 'y', -61);
+  arrive('.proof-order', 14.01, { x: 99, y: 153, scale: 0.83, rotateX: 14, rotateY: -11 }, 1.09);
+  gsap.set('.evidence, .evidence .match, .proof-status .partial, .proof-status .success, .proof-row .matched, .proof-note', { opacity: 0 });
+  arrive('.evidence.email', 15.90, { x: -160, y: -30, scale: 0.88, rotateY: 20 }, 0.76);
+  tl.to(email, { progress: 1, duration: 0.43, ease: 'power1.inOut' }, 16.33);
+  tl.set('.proof-status .pending, .proof-row:nth-child(1) .waiting', { opacity: 0 }, 16.76);
+  tl.set('.proof-status .partial, .proof-row:nth-child(1) .matched, .evidence.email .match', { opacity: 1 }, 16.76);
+  tl.fromTo('.proof-status .partial', { scale: 0.91 }, { scale: 1, duration: 0.45, ease: 'back.out(1.6)', immediateRender: false }, 16.76);
+  arrive('.evidence.android', 18.28, { x: 178, y: 52, scale: 0.87, rotateY: -23 }, 0.79);
+  tl.to(android, { progress: 1, duration: 0.65, ease: 'power1.inOut' }, 19.91);
+  tl.set('.proof-status .partial, .proof-row:nth-child(2) .waiting', { opacity: 0 }, 20.56);
+  tl.set('.proof-status .success, .proof-row:nth-child(2) .matched, .evidence.android .match', { opacity: 1 }, 20.56);
+  tl.fromTo('.proof-status .success', { scale: 0.85 }, { scale: 1, duration: 0.60, ease: 'back.out(1.3)', immediateRender: false }, 20.56);
+  tl.fromTo('.proof-bloom', { opacity: 0, scale: 0.74 }, { opacity: 0.86, scale: 1.08, duration: 0.36, ease: 'power2.out', immediateRender: false }, 20.44);
+  tl.to('.proof-bloom', { opacity: 0.22, scale: 1.20, duration: 1.45, ease: 'sine.out' }, 20.80);
+  tl.to('.match-frame', { opacity: 1, duration: 0.15 }, 20.53);
+  tl.to('.match-frame path', { strokeDashoffset: 0, duration: 0.51, ease: 'power2.out' }, 20.56);
+  tl.to('.match-frame', { opacity: 0.31, scale: 1.02, duration: 1.26, ease: 'sine.out' }, 21.05);
+  depart('.match-frame', 22.73, { scale: 1.09 }, 0.46);
+  tl.fromTo('.proof-note', { opacity: 0, y: 15 }, { opacity: 1, y: 0, duration: 0.44, immediateRender: false }, 20.88);
+  lens(13.46, 1.34, 0, 0, 1.01);
+  lens(17.15, 2.3, 0, -7, 1.036);
+  lens(20.17, 1.03, 0, -14, 1.058, 'power2.out');
+  lighting(13.51, 2.26, { x: 0, y: -0.72, scale: 1.34, look: 0, turn: -0.12, weight: 0.34, split: 1.63 });
+  lighting(18.96, 1.65, { split: 0.13, weight: 0.47, impact: 0.8, scale: 1.43 });
+  lighting(20.61, 1.98, { split: 0.35, weight: 0.32, impact: 0.15, scale: 1.58 });
+  depart('.evidence.email', 22.90, { x: -235, scale: 0.90, rotateY: 17 }, 0.60);
+  depart('.evidence.android', 22.90, { x: 225, scale: 0.90, rotateY: -17 }, 0.59);
+  depart('.proof-order', 22.96, { x: 427, y: 10, scale: 0.43, rotateY: -15 }, 0.39);
+  depart('.proof-note', 22.94, { y: 20 }, 0.33);
+
+  // The same order appears in Overview. The chart and the separate exception follow.
+  shot('#dashboard', 23.10, 30.95);
+  title('#dashboard .copy', 23.47, 30.39, 'x', -73);
+  arrive('.dashboard', 23.32, { x: 235, y: 37, scale: 0.89, rotateY: -17 }, 0.91);
+  gsap.set('.dash-view.analytics, .dash-view.recon, .bars .bar', { opacity: 0 });
+  const initialRow = $('#dashboard .focus-row');
+  tl.fromTo(initialRow, { opacity: 0, y: 22 }, { opacity: 1, y: 0, duration: 0.47, immediateRender: false }, 23.70);
+  tl.to('.dash-nav .tab-line', { x: 132, width: 104, duration: 0.33, ease: 'power2.inOut' }, 25.77);
+  depart('.dash-view.overview', 25.73, { x: -36 }, 0.31);
+  arrive('.dash-view.analytics', 25.91, { x: 53, y: 0, scale: 1 }, 0.44);
+  tl.fromTo('.bars .bar', { scaleY: 0.04, opacity: 1 }, {
+    scaleY: 1, opacity: 1, duration: 0.58, stagger: 0.042, ease: 'power3.out', immediateRender: false,
+  }, 26.08);
+  tl.to('.dash-nav .tab-line', { x: 266, width: 169, duration: 0.32, ease: 'power2.inOut' }, 28.21);
+  depart('.dash-view.analytics', 28.11, { x: -36 }, 0.31);
+  arrive('.dash-view.recon', 28.31, { x: 53, y: 0, scale: 1 }, 0.47);
+  lens(22.87, 1.49, -5, -1, 1.005);
+  lens(25.34, 1.43, -32, -10, 1.044);
+  lens(28.21, 1.35, -22, 10, 1.028);
+  lighting(22.73, 2.36, { x: 5.30, y: -0.73, scale: 1.07, weight: 0.20, split: 0.65, impact: 0 });
+  depart('.dashboard', 30.26, { x: -300, y: 114, rotateY: 25, scale: 0.91 }, 0.40);
+
+  // The REST request and the automatically delivered signed event live in one portal.
+  shot('#developer', 30.32, 36.96);
+  title('#developer .copy', 30.66, 36.39, 'y', 67);
+  arrive('.developer', 30.64, { x: 219, y: -25, scale: 0.88, rotateY: -17 }, 0.90);
+  gsap.set('.dev-hook, .destination', { opacity: 0 });
+  tl.to('#nav-api', { backgroundColor: '#ffffff', color: '#4b5563', duration: 0.28 }, 33.32);
+  tl.to('#nav-hook', { backgroundColor: '#e9f2ff', color: '#164797', duration: 0.28 }, 33.32);
+  depart('.dev-api', 33.26, { y: -34 }, 0.29);
+  arrive('.dev-hook', 33.40, { y: 54, scale: 1 }, 0.57);
+  tl.fromTo('.destination', { opacity: 0, x: 22 }, { x: 0, opacity: 1, duration: 0.44, immediateRender: false }, 34.48);
+  lens(30.31, 1.54, -30, 1, 1.043);
+  lens(33.22, 1.63, -32, -3, 1.063);
+  lighting(30.10, 2.7, { x: 5.43, y: 0.02, scale: 1.2, weight: 0.27, split: 0.35, turn: -0.19 });
+  depart('.developer', 36.19, { x: 360, y: -29, scale: 1.10, rotateY: -26 }, 0.54);
+  tl.to('.hud', { opacity: 0, duration: 0.45 }, 36.18);
+
+  // End lockup. Hold the public address for a clean read.
+  shot('#closing', 36.49, DURATION);
+  gsap.set('.end-lock .word', { opacity: 0, y: 18, clipPath: diagonalClosed });
+  gsap.set('.address, .end-rule', { opacity: 0 });
+  arrive('.end-lock .brand-symbol', 36.52, { x: 117, y: 36, scale: 0.80 }, 0.83);
+  tl.to('.end-lock .word', { opacity: 1, y: 0, clipPath: diagonalOpen, duration: 0.68, ease: 'power3.out' }, 36.78);
+  tl.set('.end-lock .word', { clipPath: 'none' }, 37.46);
+  tl.fromTo('.end-rule', { opacity: 0, scaleX: 0.19 }, { opacity: 1, scaleX: 1, duration: 0.75, immediateRender: false }, 36.92);
+  tl.fromTo('.address', { opacity: 0, y: 17 }, { opacity: 1, y: 0, duration: 0.56, immediateRender: false }, 37.18);
+  lens(36.04, 1.08, 0, 0, 1.00);
+  lens(37.10, 2.90, 0, -7, 1.035);
+  lighting(36.11, 1.6, { x: 0.0, y: -0.40, scale: 1.40, weight: 0.38, split: 0.19, turn: 0.19 });
+  lighting(37.71, 2.29, { x: 0.34, y: -0.30, scale: 1.32, turn: 0.12, weight: 0.35 });
+  tl.set({}, {}, DURATION);
+
+  function syncAudio(force = false) {
+    if (!soundsEnabled || !audio.duration) return;
+    const position = Math.min(tl.time(), audio.duration - 0.001);
+    if (force || Math.abs(audio.currentTime - position) > 0.2) audio.currentTime = position;
+  }
+
+  async function startAudio() {
+    if (!soundsEnabled) return;
+    const attempt = ++audioAttempt;
+    syncAudio(true);
+    try {
+      await audio.play();
+    } catch {
+      if (attempt === audioAttempt) setSound(false);
+    }
+  }
+
+  function setSound(enabled) {
+    soundsEnabled = enabled;
+    muteButton.textContent = enabled ? 'Sound on' : 'Sound off';
+    muteButton.setAttribute('aria-pressed', String(enabled));
+    if (!enabled) {
+      audioAttempt++;
+      audio.pause();
+    } else if (!tl.paused()) {
+      void startAudio();
+    }
+  }
+
+  function pause() {
+    tl.pause();
+    audio.pause();
+    paint(tl.time());
+  }
+
+  function play() {
+    if (tl.time() >= DURATION) tl.pause(0);
+    tl.play();
+    void startAudio();
+    paint(tl.time());
+  }
+
+  function restart() {
+    tl.pause(0);
+    play();
+  }
+
+  function seek(time) {
+    const t = Math.min(DURATION, Math.max(0, time));
+    tl.pause().totalTime(t, true);
+    audio.pause();
+    paint(t);
+    syncAudio(true);
+    return t;
+  }
+
+  function resize() {
+    const scale = Math.min(innerWidth / 1920, innerHeight / 1080);
+    $('#stage').style.setProperty('--fit', scale);
+  }
+
+  tl.eventCallback('onUpdate', () => {
+    paint(tl.time());
+    if (soundsEnabled) syncAudio();
+  });
+  tl.eventCallback('onRepeat', () => {
+    if (soundsEnabled) void startAudio();
+  });
+  playButton.addEventListener('click', () => tl.paused() ? play() : pause());
+  $('#restart').addEventListener('click', restart);
+  muteButton.addEventListener('click', () => setSound(!soundsEnabled));
+  scrub.addEventListener('input', () => seek(Number(scrub.value) / FPS));
+  window.addEventListener('resize', resize);
+  window.addEventListener('keydown', (event) => {
+    if (event.target.matches('input, button, a') || event.repeat) return;
+    if (event.code === 'Space') {
+      event.preventDefault();
+      tl.paused() ? play() : pause();
+    }
+    if (event.code === 'KeyR') restart();
+    if (event.code === 'KeyM' && !clean) setSound(!soundsEnabled);
+    if (event.code === 'KeyD' && !clean) {
+      controls.hidden = !controls.hidden;
+      paint(tl.time());
+    }
+  });
+
+  controls.hidden = clean || !query.has('debug');
+  resize();
+  const opener = { tl, DURATION, FPS, ready: false, webglAvailable, seek, seekFrame: seek, pause, play, restart };
+  window.OPENER = opener;
+  Promise.all([document.fonts.ready, ...all('#stage img').map((image) => image.decode())]).then(() => {
+    seek(0);
+    $('#load-state').hidden = true;
+    opener.ready = true;
+    if (!clean) play();
+  }).catch(() => { $('#load-state').textContent = 'Preview assets could not load.'; });
+})();
+</script>
+</body>
+</html>

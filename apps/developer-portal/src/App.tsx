@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { NonCustodialDisclosureBanner } from '@rgs-ledger/ui';
+import { NonCustodialDisclosureBanner, BrandLogo, APP_URLS } from '@nexvrapay/ui';
 import { openApiSpec } from './openapi.js';
 
 type Tab =
@@ -20,7 +20,7 @@ export default function App() {
 
   // Interactive API Explorer States
   const [explorerEndpoint, setExplorerEndpoint] = useState<string>('create-payment');
-  const [explorerBaseUrl, setExplorerBaseUrl] = useState<string>('http://localhost:4000');
+  const [explorerBaseUrl, setExplorerBaseUrl] = useState<string>(APP_URLS.api);
   const [explorerKeyId, setExplorerKeyId] = useState<string>('rgs_test_demo1234567890');
   const [explorerSecret, setExplorerSecret] = useState<string>('rgs_sec_test_demo1234567890abcdef');
   const [explorerCustomRef, setExplorerCustomRef] = useState<string>('plink_sample123');
@@ -155,7 +155,7 @@ export default function App() {
 
       const headers: Record<string, string> = {
         'Content-Type': 'application/json',
-        'User-Agent': 'rgs-ledger-developer-portal/1.0'
+        'User-Agent': 'nexvrapay-developer-portal/1.0'
       };
 
       if (!isPublic) {
@@ -218,7 +218,7 @@ export default function App() {
         <div style={{ maxWidth: '1200px', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <span style={{ fontSize: '20px', fontWeight: 800, letterSpacing: '-0.02em' }}>RGS Ledger</span>
+              <BrandLogo variant="combined" size="md" theme="dark" />
               <span style={{ fontSize: '11px', background: '#3B82F6', color: '#FFFFFF', padding: '2px 8px', borderRadius: '12px', fontWeight: 700 }}>
                 DEVELOPER PLATFORM
               </span>
@@ -233,7 +233,7 @@ export default function App() {
 
           <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
             <a
-              href="/openapi.json"
+              href={`${APP_URLS.api}/openapi.json`}
               target="_blank"
               rel="noreferrer"
               style={{ color: '#93C5FD', fontSize: '12px', textDecoration: 'none', fontWeight: 600, border: '1px solid #1E40AF', padding: '6px 12px', borderRadius: '6px' }}
@@ -315,9 +315,9 @@ export default function App() {
           {activeTab === 'overview' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
               <div style={{ background: '#FFFFFF', padding: '28px', borderRadius: '12px', border: '1px solid #E5E7EB' }}>
-                <h1 style={{ fontSize: '24px', fontWeight: 800, margin: '0 0 10px 0' }}>RGS Ledger Developer Overview</h1>
+                <h1 style={{ fontSize: '24px', fontWeight: 800, margin: '0 0 10px 0' }}>NexvraPay Developer Overview</h1>
                 <p style={{ color: '#4B5563', fontSize: '14px', lineHeight: '22px', margin: 0 }}>
-                  RGS Ledger is a developer-first, non-custodial UPI QR payment evidence and verification platform. It enables businesses to collect payments directly into their own current or savings bank accounts via standard NPCI UPI rails while cryptographically and structurally validating settlement evidence through a dual-channel evidence matching engine.
+                  NexvraPay is a developer-first, non-custodial UPI QR payment evidence and verification platform. It enables businesses to collect payments directly into their own current or savings bank accounts via standard NPCI UPI rails while cryptographically and structurally validating settlement evidence through a dual-channel evidence matching engine.
                 </p>
 
                 <div style={{ marginTop: '24px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
@@ -326,7 +326,7 @@ export default function App() {
                       🚫 Zero Custody & Direct Settlement
                     </div>
                     <p style={{ fontSize: '13px', color: '#4B5563', lineHeight: '19px', margin: 0 }}>
-                      Money moves directly from the customer&apos;s UPI application (GPay, PhonePe, Paytm, BHIM) to the merchant bank account. RGS Ledger never touches, holds, pools, or delays funds.
+                      Money moves directly from the customer&apos;s UPI application (GPay, PhonePe, Paytm, BHIM) to the merchant bank account. NexvraPay never touches, holds, pools, or delays funds.
                     </p>
                   </div>
 
@@ -347,7 +347,7 @@ export default function App() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '13px', lineHeight: '20px', color: '#374151' }}>
                   <div style={{ display: 'flex', gap: '12px' }}>
                     <span style={{ width: '24px', height: '24px', borderRadius: '50%', background: '#2563EB', color: '#FFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, flexShrink: 0 }}>1</span>
-                    <div><strong>Create Payment:</strong> Your server calls <code>POST /api/v1/payments</code> or generates a Payment Link. RGS Ledger produces an NPCI UPI URI and dynamic QR code.</div>
+                    <div><strong>Create Payment:</strong> Your server calls <code>POST /api/v1/payments</code> or generates a Payment Link. NexvraPay produces an NPCI UPI URI and dynamic QR code.</div>
                   </div>
                   <div style={{ display: 'flex', gap: '12px' }}>
                     <span style={{ width: '24px', height: '24px', borderRadius: '50%', background: '#2563EB', color: '#FFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, flexShrink: 0 }}>2</span>
@@ -372,16 +372,16 @@ export default function App() {
               <div style={{ background: '#FFFFFF', padding: '28px', borderRadius: '12px', border: '1px solid #E5E7EB' }}>
                 <h1 style={{ fontSize: '24px', fontWeight: 800, margin: '0 0 10px 0' }}>Quickstart Integration Guide</h1>
                 <p style={{ color: '#4B5563', fontSize: '14px', lineHeight: '22px', margin: '0 0 20px 0' }}>
-                  Integrate RGS Ledger into your Node.js, Next.js, or backend stack in under 10 minutes.
+                  Integrate NexvraPay into your Node.js, Next.js, or backend stack in under 10 minutes.
                 </p>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                   <div style={{ padding: '16px', background: '#F9FAFB', border: '1px solid #E5E7EB', borderRadius: '8px' }}>
                     <h3 style={{ fontSize: '15px', fontWeight: 700, margin: '0 0 8px 0' }}>Step 1: Install Official Node.js SDK</h3>
                     <div style={{ background: '#111827', color: '#F3F4F6', padding: '12px 16px', borderRadius: '6px', fontFamily: 'monospace', fontSize: '13px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span>npm install @rgs-ledger/sdk</span>
+                      <span>npm install @nexvrapay/sdk</span>
                       <button
-                        onClick={() => copyToClipboard('npm install @rgs-ledger/sdk', 'step1')}
+                        onClick={() => copyToClipboard('npm install @nexvrapay/sdk', 'step1')}
                         style={{ background: '#374151', color: '#FFF', border: 'none', borderRadius: '4px', padding: '4px 8px', fontSize: '11px', cursor: 'pointer' }}
                       >
                         {copiedSnippet === 'step1' ? 'Copied!' : 'Copy'}
@@ -399,12 +399,12 @@ export default function App() {
                   <div style={{ padding: '16px', background: '#F9FAFB', border: '1px solid #E5E7EB', borderRadius: '8px' }}>
                     <h3 style={{ fontSize: '15px', fontWeight: 700, margin: '0 0 8px 0' }}>Step 3: Create Your First UPI Payment</h3>
                     <pre style={{ background: '#111827', color: '#F3F4F6', padding: '16px', borderRadius: '6px', fontFamily: 'monospace', fontSize: '12px', overflowX: 'auto', margin: 0 }}>
-{`import { RgsLedgerClient } from '@rgs-ledger/sdk';
+{`import { NexvraPayClient } from '@nexvrapay/sdk';
 
-const client = new RgsLedgerClient({
-  keyId: process.env.RGS_KEY_ID!,
-  secret: process.env.RGS_API_SECRET!,
-  baseUrl: 'http://localhost:4000' // or https://api.rgsledger.com
+const client = new NexvraPayClient({
+  keyId: process.env.NEXVRAPAY_KEY_ID!,
+  secret: process.env.NEXVRAPAY_API_SECRET!,
+  baseUrl: 'http://localhost:4000' // or https://api.nexvrapay.online
 });
 
 // Create payment request (50000 paise = ₹500.00)
@@ -429,7 +429,7 @@ console.log('UPI Intent URI:', upiUri);`}
               <div style={{ background: '#FFFFFF', padding: '28px', borderRadius: '12px', border: '1px solid #E5E7EB' }}>
                 <h1 style={{ fontSize: '24px', fontWeight: 800, margin: '0 0 10px 0' }}>API Authentication & Credentials</h1>
                 <p style={{ color: '#4B5563', fontSize: '14px', lineHeight: '22px', margin: '0 0 16px 0' }}>
-                  The RGS Ledger API requires dual header authentication for all machine-to-machine integrations.
+                  The NexvraPay API requires dual header authentication for all machine-to-machine integrations.
                 </p>
 
                 <div style={{ overflowX: 'auto', marginBottom: '20px' }}>
@@ -457,7 +457,7 @@ console.log('UPI Intent URI:', upiUri);`}
                 </div>
 
                 <div style={{ padding: '14px 18px', background: '#FEF3C7', border: '1px solid #FDE68A', borderRadius: '8px', fontSize: '12px', color: '#92400E', lineHeight: '18px' }}>
-                  🔒 <strong>Cryptographic Hash Guarantee:</strong> Only the SHA-256 hash of your API secret is persisted in RGS Ledger databases. Raw secrets are shown only once upon generation. Incoming secrets are compared using constant-time <code>crypto.timingSafeEqual</code> to prevent timing attacks.
+                  🔒 <strong>Cryptographic Hash Guarantee:</strong> Only the SHA-256 hash of your API secret is persisted in NexvraPay databases. Raw secrets are shown only once upon generation. Incoming secrets are compared using constant-time <code>crypto.timingSafeEqual</code> to prevent timing attacks.
                 </div>
               </div>
             </div>
@@ -546,7 +546,7 @@ console.log('UPI Intent URI:', upiUri);`}
               <div style={{ background: '#FFFFFF', padding: '28px', borderRadius: '12px', border: '1px solid #E5E7EB' }}>
                 <h1 style={{ fontSize: '24px', fontWeight: 800, margin: '0 0 10px 0' }}>Webhook Notifications & HMAC Verification</h1>
                 <p style={{ color: '#4B5563', fontSize: '14px', lineHeight: '22px', margin: '0 0 16px 0' }}>
-                  RGS Ledger delivers real-time HTTP POST notifications signed with HMAC-SHA256 to your configured endpoints.
+                  NexvraPay delivers real-time HTTP POST notifications signed with HMAC-SHA256 to your configured endpoints.
                 </p>
 
                 <h3 style={{ fontSize: '15px', fontWeight: 700, margin: '16px 0 8px 0' }}>Signature Header Specification</h3>
@@ -564,7 +564,7 @@ console.log('UPI Intent URI:', upiUri);`}
                 <h3 style={{ fontSize: '15px', fontWeight: 700, margin: '20px 0 8px 0' }}>Node.js Express Receiver Example</h3>
                 <pre style={{ background: '#111827', color: '#F3F4F6', padding: '16px', borderRadius: '6px', fontFamily: 'monospace', fontSize: '12px', overflowX: 'auto', margin: 0 }}>
 {`import express from 'express';
-import { RgsLedgerClient } from '@rgs-ledger/sdk';
+import { NexvraPayClient } from '@nexvrapay/sdk';
 
 const app = express();
 const WEBHOOK_SECRET = process.env.RGS_WEBHOOK_SECRET!;
@@ -575,7 +575,7 @@ app.post('/webhooks/rgs', express.raw({ type: 'application/json' }), (req, res) 
   const signatureHeader = req.headers['x-rgs-signature'] as string;
 
   // Cryptographic HMAC & 300s replay window verification
-  const verification = RgsLedgerClient.verifyWebhookSignature(rawBody, signatureHeader, WEBHOOK_SECRET);
+  const verification = NexvraPayClient.verifyWebhookSignature(rawBody, signatureHeader, WEBHOOK_SECRET);
   if (!verification.valid) {
     console.error('Invalid webhook signature:', verification.reason);
     return res.status(401).send('Unauthorized webhook signature');
@@ -604,7 +604,7 @@ app.listen(3000);`}
               <div style={{ background: '#FFFFFF', padding: '28px', borderRadius: '12px', border: '1px solid #E5E7EB' }}>
                 <h1 style={{ fontSize: '24px', fontWeight: 800, margin: '0 0 10px 0' }}>Official Node.js SDK Reference</h1>
                 <p style={{ color: '#4B5563', fontSize: '14px', lineHeight: '22px', margin: '0 0 16px 0' }}>
-                  The <code>@rgs-ledger/sdk</code> library provides fully typed client bindings, automated error handling, and cryptographic helpers.
+                  The <code>@nexvrapay/sdk</code> library provides fully typed client bindings, automated error handling, and cryptographic helpers.
                 </p>
 
                 <h3 style={{ fontSize: '15px', fontWeight: 700, margin: '16px 0 8px 0' }}>Typed Methods Overview</h3>
@@ -695,7 +695,7 @@ app.listen(3000);`}
                   <div style={{ padding: '16px', background: '#F9FAFB', border: '1px solid #E5E7EB', borderRadius: '8px' }}>
                     <strong style={{ fontSize: '14px', color: '#111827' }}>Why does a payment stay on PARTIAL_SUCCESS?</strong>
                     <p style={{ fontSize: '13px', color: '#4B5563', margin: '6px 0 0 0', lineHeight: '19px' }}>
-                      RGS Ledger requires <strong>both Email and Android evidence</strong> before marking a transaction <code>SUCCESS</code>. If your companion phone is disconnected, offline, or lacks notification listener permissions, only email evidence was ingested. Ensure your companion phone is online with active notification access.
+                      NexvraPay requires <strong>both Email and Android evidence</strong> before marking a transaction <code>SUCCESS</code>. If your companion phone is disconnected, offline, or lacks notification listener permissions, only email evidence was ingested. Ensure your companion phone is online with active notification access.
                     </p>
                   </div>
 

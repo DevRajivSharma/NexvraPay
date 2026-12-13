@@ -1,7 +1,7 @@
 import { Router, Response } from 'express';
 import { requireAuth, requireScope, AuthenticatedRequest } from '../../middleware/auth.js';
 import { defaultPaymentLinkService } from './payment-link.service.js';
-import { ApiResponse } from '@rgs-ledger/api-contracts';
+import { ApiResponse } from '@nexvrapay/api-contracts';
 
 const router = Router();
 router.use(requireAuth);

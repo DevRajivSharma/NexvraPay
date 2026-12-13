@@ -1,5 +1,5 @@
 # ==============================================================================
-# RGS LEDGER COMPANION — RELEASE SIGNING CONFIGURATION TEMPLATE
+# NEXVRAPAY COMPANION — RELEASE SIGNING CONFIGURATION TEMPLATE
 # DO NOT COMMIT REAL PASSWORDS OR PRIVATE KEYSTORES TO VERSION CONTROL.
 # Copy this file to release-signing.properties (which is git-ignored) or set env vars.
 # ==============================================================================
@@ -17,4 +17,4 @@ RGS_RELEASE_KEY_ALIAS=rgsledger
 RGS_RELEASE_KEY_PASSWORD=your_secure_key_password_here
 
 # Production API Endpoint embedded in release build (Never localhost in production)
-RGS_API_URL=https://api.rgsledger.rajivsharma.online
+RGS_API_URL=https://api.nexvrapay.online

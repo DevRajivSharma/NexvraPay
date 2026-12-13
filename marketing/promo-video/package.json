@@ -1,0 +1,23 @@
+{
+  "name": "nexvrapay-promo-video",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "assets": "node scripts/prepare-assets.mjs",
+    "review": "node scripts/render.mjs --review",
+    "export": "node scripts/render.mjs",
+    "verify": "node scripts/verify.mjs"
+  },
+  "devDependencies": {
+    "@ffmpeg-installer/ffmpeg": "1.1.0",
+    "@ffprobe-installer/ffprobe": "2.1.2",
+    "esbuild": "0.25.12",
+    "gsap": "3.13.0",
+    "puppeteer": "24.31.0",
+    "qrcode": "1.5.4",
+    "three": "0.181.2"
+  },
+  "dependencies": {
+    "nexvrapay": "file:../.."
+  }
+}

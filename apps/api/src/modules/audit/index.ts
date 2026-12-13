@@ -1,7 +1,7 @@
 import { Router, Response } from 'express';
 import { AuditLogModel } from '../../database/models.js';
 import { requireAuth, requireAdmin, AuthenticatedRequest } from '../../middleware/auth.js';
-import { ApiResponse } from '@rgs-ledger/api-contracts';
+import { ApiResponse } from '@nexvrapay/api-contracts';
 
 export function sanitizeAuditDetails(obj: any): any {
   if (!obj || typeof obj !== 'object') return obj;

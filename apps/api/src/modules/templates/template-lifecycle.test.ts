@@ -4,7 +4,7 @@ import {
   EvidenceChannel,
   EvidenceProvider,
   TemplateLifecycleStatus
-} from '@rgs-ledger/shared-types';
+} from '@nexvrapay/shared-types';
 import {
   TemplateManager,
   ITemplateRepository,

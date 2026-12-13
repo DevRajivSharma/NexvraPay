@@ -14,11 +14,11 @@ export const LegalPage: React.FC<LegalPageProps> = ({ type, onNavigate }) => {
       sections: [
         {
           heading: '1. Acceptance of Terms & Service Overview',
-          text: 'These Terms of Service ("Terms") govern access to and use of RGS Ledger (https://rgsledger.rajivsharma.online), operated by Rajiv Sharma. By registering a merchant account, generating UPI QR codes, or installing the Android Companion application, you agree to be bound by these Terms.'
+          text: 'These Terms of Service ("Terms") govern access to and use of NexvraPay (https://nexvrapay.online), operated by Rajiv Sharma. By registering a merchant account, generating UPI QR codes, or installing the Android Companion application, you agree to be bound by these Terms.'
         },
         {
           heading: '2. Nature of the Software Service (Zero-Custody FinTech Architecture)',
-          text: 'RGS Ledger is an independent software tool providing Unified Payments Interface (UPI) payment QR code generation and automated dual-source credit-alert evidence matching. RGS Ledger is NOT a payment aggregator, payment gateway, custodian, or bank. Money paid by customers transfers directly from customer bank accounts across NPCI UPI rails to the merchant\'s own configured bank account. RGS Ledger never receives, holds, settles, or escrows customer or merchant money, maintains no wallets, and issues no card rails.'
+          text: 'NexvraPay is an independent software tool providing Unified Payments Interface (UPI) payment QR code generation and automated dual-source credit-alert evidence matching. NexvraPay is NOT a payment aggregator, payment gateway, custodian, or bank. Money paid by customers transfers directly from customer bank accounts across NPCI UPI rails to the merchant\'s own configured bank account. NexvraPay never receives, holds, settles, or escrows customer or merchant money, maintains no wallets, and issues no card rails.'
         },
         {
           heading: '3. Dual-Source Evidence Policy & Payment Status Meanings',
@@ -26,15 +26,15 @@ export const LegalPage: React.FC<LegalPageProps> = ({ type, onNavigate }) => {
         },
         {
           heading: '4. Merchant Authorizations & Responsibilities',
-          text: 'Merchants explicitly authorize RGS Ledger to: (a) read incoming banking credit alert emails from connected Gmail accounts via the read-only Gmail scope (gmail.readonly) solely for extracting credit alerts matching merchant-approved templates, and (b) receive banking push notifications broadcast by the merchant\'s companion Android device via Android NotificationListenerService. The merchant is solely responsible for verifying customer identity and fulfilling goods or services.'
+          text: 'Merchants explicitly authorize NexvraPay to: (a) read incoming banking credit alert emails from connected Gmail accounts via the read-only Gmail scope (gmail.readonly) solely for extracting credit alerts matching merchant-approved templates, and (b) receive banking push notifications broadcast by the merchant\'s companion Android device via Android NotificationListenerService. The merchant is solely responsible for verifying customer identity and fulfilling goods or services.'
         },
         {
           heading: '5. Prohibited Uses & Compliance',
-          text: 'Merchants may NOT use RGS Ledger for: (a) processing illegal, fraudulent, or deceptive transactions, (b) replaying counterfeit, forged, or intercepted notifications, (c) circumventing banking compliance checks, anti-money laundering (AML) controls, or KYC requirements, or (d) disrupting or overloading the platform infrastructure.'
+          text: 'Merchants may NOT use NexvraPay for: (a) processing illegal, fraudulent, or deceptive transactions, (b) replaying counterfeit, forged, or intercepted notifications, (c) circumventing banking compliance checks, anti-money laundering (AML) controls, or KYC requirements, or (d) disrupting or overloading the platform infrastructure.'
         },
         {
           heading: '6. Limitation of Liability',
-          text: 'Because RGS Ledger never receives, holds, settles, or transfers funds, RGS Ledger and its operator bear no liability for failed UPI rail transfers, banking server downtimes, delayed SMS/push notifications, customer disputes, or chargebacks. Merchants assume all commercial credit risk associated with their fulfillment decisions.'
+          text: 'Because NexvraPay never receives, holds, settles, or transfers funds, NexvraPay and its operator bear no liability for failed UPI rail transfers, banking server downtimes, delayed SMS/push notifications, customer disputes, or chargebacks. Merchants assume all commercial credit risk associated with their fulfillment decisions.'
         },
         {
           heading: '7. Account Termination & Revocation',
@@ -42,7 +42,7 @@ export const LegalPage: React.FC<LegalPageProps> = ({ type, onNavigate }) => {
         },
         {
           heading: '8. Governing Law & Support Contact',
-          text: 'These Terms are governed by the laws of India. For legal or support inquiries, contact support@rajivsharma.online or visit https://rgsledger.rajivsharma.online.'
+          text: 'These Terms are governed by the laws of India. For legal or support inquiries, contact support@nexvrapay.online or visit https://nexvrapay.online.'
         }
       ]
     },
@@ -53,11 +53,11 @@ export const LegalPage: React.FC<LegalPageProps> = ({ type, onNavigate }) => {
       sections: [
         {
           heading: '1. Introduction & Overview',
-          text: 'RGS Ledger (https://rgsledger.rajivsharma.online), operated by Rajiv Sharma, respects the privacy of merchants and their customers. This Privacy Policy discloses how we collect, process, protect, store, and delete transaction evidence and credentials when merchants use our UPI payment collection and evidence matching platform.'
+          text: 'NexvraPay (https://nexvrapay.online), operated by Rajiv Sharma, respects the privacy of merchants and their customers. This Privacy Policy discloses how we collect, process, protect, store, and delete transaction evidence and credentials when merchants use our UPI payment collection and evidence matching platform.'
         },
         {
           heading: '2. Zero-Custody Architecture & FinTech Boundaries',
-          text: 'RGS Ledger is a zero-custody software platform. We do NOT hold customer or merchant money, maintain wallets, process debit/credit cards, or connect to direct bank core APIs. Payments move directly from the payer to the merchant\'s bank account via standard UPI rails. Payment "SUCCESS" indicates that our dual-source evidence policy was satisfied, NOT that RGS Ledger received direct confirmation from a banking rail.'
+          text: 'NexvraPay is a zero-custody software platform. We do NOT hold customer or merchant money, maintain wallets, process debit/credit cards, or connect to direct bank core APIs. Payments move directly from the payer to the merchant\'s bank account via standard UPI rails. Payment "SUCCESS" indicates that our dual-source evidence policy was satisfied, NOT that NexvraPay received direct confirmation from a banking rail.'
         },
         {
           heading: '3. Google API Services & Gmail OAuth Integration (gmail.readonly)',
@@ -65,7 +65,7 @@ export const LegalPage: React.FC<LegalPageProps> = ({ type, onNavigate }) => {
         },
         {
           heading: '4. Google API Services User Data Policy & Limited Use Disclosure',
-          text: 'RGS Ledger\'s use and transfer to any other app of information received from Google APIs will adhere to the Google API Services User Data Policy, including the Limited Use requirements. Specifically: (a) Google user data is NEVER used or transferred to develop, train, or fine-tune generalized artificial intelligence (AI) or machine learning (ML) models. (b) Google user data is NEVER sold, rented, or transferred to third-party advertisers, data brokers, or marketing platforms. (c) No human personnel read merchant email content unless the merchant provides explicit affirmative consent for technical troubleshooting, required for security investigations, or required by applicable law.'
+          text: 'NexvraPay\'s use and transfer to any other app of information received from Google APIs will adhere to the Google API Services User Data Policy, including the Limited Use requirements. Specifically: (a) Google user data is NEVER used or transferred to develop, train, or fine-tune generalized artificial intelligence (AI) or machine learning (ML) models. (b) Google user data is NEVER sold, rented, or transferred to third-party advertisers, data brokers, or marketing platforms. (c) No human personnel read merchant email content unless the merchant provides explicit affirmative consent for technical troubleshooting, required for security investigations, or required by applicable law.'
         },
         {
           heading: '5. Android Companion Notification Capture',
@@ -77,15 +77,15 @@ export const LegalPage: React.FC<LegalPageProps> = ({ type, onNavigate }) => {
         },
         {
           heading: '7. Data Retention, Disconnection & Erasure',
-          text: 'Extracted transaction evidence is retained for 90 days for operational reconciliation and merchant tax reporting (configurable up to 365 days by platform administration). Merchants can disconnect Gmail at any time via the Merchant Dashboard (Integrations → Disconnect) or directly from Google Account Permissions (https://myaccount.google.com/permissions). Disconnection permanently and immediately deletes stored OAuth tokens. Merchants can request complete account erasure by contacting privacy@rajivsharma.online.'
+          text: 'Extracted transaction evidence is retained for 90 days for operational reconciliation and merchant tax reporting (configurable up to 365 days by platform administration). Merchants can disconnect Gmail at any time via the Merchant Dashboard (Integrations → Disconnect) or directly from Google Account Permissions (https://myaccount.google.com/permissions). Disconnection permanently and immediately deletes stored OAuth tokens. Merchants can request complete account erasure by contacting privacy@nexvrapay.online.'
         },
         {
           heading: '8. Third-Party Infrastructure',
-          text: 'RGS Ledger operates on enterprise cloud providers: MongoDB Atlas (encrypted database), Render (API backend service), and Cloudflare / Vercel (static content delivery). We never sell, rent, or trade merchant or customer data with any third party.'
+          text: 'NexvraPay operates on enterprise cloud providers: MongoDB Atlas (encrypted database), Render (API backend service), and Cloudflare / Vercel (static content delivery). We never sell, rent, or trade merchant or customer data with any third party.'
         },
         {
           heading: '9. Contact Information & Data Protection',
-          text: 'For questions regarding this policy or to exercise data protection rights, contact: Rajiv Sharma, Operator of RGS Ledger, Email: privacy@rajivsharma.online or support@rajivsharma.online, Website: https://rgsledger.rajivsharma.online.'
+          text: 'For questions regarding this policy or to exercise data protection rights, contact: Rajiv Sharma, Operator of NexvraPay, Email: privacy@nexvrapay.online or support@nexvrapay.online, Website: https://nexvrapay.online.'
         }
       ]
     },
@@ -96,7 +96,7 @@ export const LegalPage: React.FC<LegalPageProps> = ({ type, onNavigate }) => {
       sections: [
         {
           heading: '1. Zero-Custody Architecture',
-          text: 'The most effective security principle is minimizing financial attack surface: RGS Ledger never stores customer credit card numbers, CVVs, netbanking passwords, or UPI MPINs. We have no mechanism to initiate debits or withdraw money from any bank account.'
+          text: 'The most effective security principle is minimizing financial attack surface: NexvraPay never stores customer credit card numbers, CVVs, netbanking passwords, or UPI MPINs. We have no mechanism to initiate debits or withdraw money from any bank account.'
         },
         {
           heading: '2. Cryptographic Token Protection & Storage',
@@ -138,11 +138,11 @@ export const LegalPage: React.FC<LegalPageProps> = ({ type, onNavigate }) => {
       sections: [
         {
           heading: '1. Permitted Uses',
-          text: 'RGS Ledger is designed exclusively for legitimate commercial, non-profit, and professional merchants collecting voluntary UPI payments for lawful goods, services, invoices, and donations.'
+          text: 'NexvraPay is designed exclusively for legitimate commercial, non-profit, and professional merchants collecting voluntary UPI payments for lawful goods, services, invoices, and donations.'
         },
         {
           heading: '2. Strictly Prohibited Activities',
-          text: 'Merchants may NOT use RGS Ledger for: (a) unauthorized fund transfers, money laundering, or illegal gambling, (b) replaying counterfeit, forged, or intercepted notifications, (c) circumventing banking compliance checks, or (d) generating misleading payment requests designed to defraud payers.'
+          text: 'Merchants may NOT use NexvraPay for: (a) unauthorized fund transfers, money laundering, or illegal gambling, (b) replaying counterfeit, forged, or intercepted notifications, (c) circumventing banking compliance checks, or (d) generating misleading payment requests designed to defraud payers.'
         },
         {
           heading: '3. Investigation & Termination',
@@ -172,14 +172,14 @@ export const LegalPage: React.FC<LegalPageProps> = ({ type, onNavigate }) => {
       {/* Official Status Notice */}
       <div style={{ background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: '8px', padding: '12px 16px', marginBottom: '32px', display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px', color: '#1E40AF' }}>
         <span>🛡️</span>
-        <span><strong>Verified Document: </strong>{current.badge}. Applicable to all merchants and users of RGS Ledger as of {current.lastUpdated}.</span>
+        <span><strong>Verified Document: </strong>{current.badge}. Applicable to all merchants and users of NexvraPay as of {current.lastUpdated}.</span>
       </div>
 
       <h1 style={{ fontSize: '36px', fontWeight: 800, color: '#111827', margin: '0 0 8px 0', letterSpacing: '-0.5px' }}>
         {current.title}
       </h1>
       <div style={{ fontSize: '13px', color: '#6B7280', marginBottom: '36px' }}>
-        Last Updated: {current.lastUpdated} &bull; RGS Ledger Platform &bull; Operator: Rajiv Sharma
+        Last Updated: {current.lastUpdated} &bull; NexvraPay Platform &bull; Operator: Rajiv Sharma
       </div>
 
       <div style={{ background: '#FFFFFF', border: '1px solid #E5E7EB', borderRadius: '16px', padding: '36px', display: 'flex', flexDirection: 'column', gap: '28px', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>

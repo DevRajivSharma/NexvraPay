@@ -87,7 +87,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({ onNavigate: _onNavigat
         'Maintains immutable security audit history for every state modification.'
       ],
       whatItDoesNot: [
-        'Does NOT issue automated banking chargebacks or reversals (RGS Ledger does not hold funds).',
+        'Does NOT issue automated banking chargebacks or reversals (NexvraPay does not hold funds).',
         'Does NOT allow a single evidence source to be manually forced to SUCCESS without dual evidence.',
         'Does NOT modify or erase historical bank credit records.'
       ]
@@ -119,10 +119,10 @@ export const ProductPage: React.FC<ProductPageProps> = ({ onNavigate: _onNavigat
           Platform Capabilities & Architecture
         </div>
         <h1 style={{ fontSize: '38px', fontWeight: 800, color: '#111827', margin: '0 0 16px 0', letterSpacing: '-0.5px' }}>
-          RGS Ledger Product Architecture
+          NexvraPay Product Architecture
         </h1>
         <p style={{ fontSize: '16px', lineHeight: 1.6, color: '#4B5563', margin: 0 }}>
-          An honest, transparent breakdown of how RGS Ledger captures, normalizes, and reconciles UPI payments — and the strict architectural boundaries we uphold.
+          An honest, transparent breakdown of how NexvraPay captures, normalizes, and reconciles UPI payments — and the strict architectural boundaries we uphold.
         </p>
       </div>
 

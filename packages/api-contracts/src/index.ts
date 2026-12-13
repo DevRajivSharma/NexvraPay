@@ -10,14 +10,14 @@ import {
   Merchant,
   MerchantBankAccount,
   AndroidDevice
-} from '@rgs-ledger/shared-types';
+} from '@nexvrapay/shared-types';
 
 export type {
   NormalizedEvidence,
   EvidenceTemplate,
   MerchantBankAccount,
   AndroidDevice
-} from '@rgs-ledger/shared-types';
+} from '@nexvrapay/shared-types';
 
 /** Standard API envelope */
 export interface ApiResponse<T = unknown> {

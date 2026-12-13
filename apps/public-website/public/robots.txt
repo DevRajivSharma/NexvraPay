@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /onboarding/
 
-Sitemap: https://rgsledger.rajivsharma.online/sitemap.xml
+Sitemap: https://nexvrapay.online/sitemap.xml

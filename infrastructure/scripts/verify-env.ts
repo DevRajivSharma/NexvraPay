@@ -1,5 +1,5 @@
 import dotenv from 'dotenv';
-import { EnvironmentSchema } from '@rgs-ledger/validation';
+import { EnvironmentSchema } from '@nexvrapay/validation';
 
 dotenv.config();
 

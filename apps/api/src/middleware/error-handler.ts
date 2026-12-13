@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { logger } from '../utils/logger.js';
-import { ApiResponse } from '@rgs-ledger/api-contracts';
+import { ApiResponse } from '@nexvrapay/api-contracts';
 
 export function errorHandler(
   err: any,

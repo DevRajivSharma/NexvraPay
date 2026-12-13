@@ -5,7 +5,7 @@
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
     <key>CFBundleDisplayName</key>
-    <string>RGS Companion</string>
+    <string>NexvraPay Companion</string>
     <key>CFBundleExecutable</key>
     <string>$(EXECUTABLE_NAME)</string>
     <key>CFBundleIdentifier</key>
@@ -24,7 +24,7 @@
       CRITICAL PLATFORM BOUNDARY NOTE:
       Apple iOS sandbox explicitly prohibits any application from intercepting or reading
       notifications from other applications. There is NO public API on iOS for NotificationListenerService.
-      The iOS build of RGS Companion functions solely as a merchant dashboard viewer and manual device status reporter.
+      The iOS build of NexvraPay Companion functions solely as a merchant dashboard viewer and manual device status reporter.
       It does NOT and CANNOT intercept banking notifications.
     -->
 </dict>

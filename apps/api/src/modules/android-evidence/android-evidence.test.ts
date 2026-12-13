@@ -11,7 +11,7 @@ import {
   TransactionType,
   TemplateLifecycleStatus,
   EvidenceTemplate
-} from '@rgs-ledger/shared-types';
+} from '@nexvrapay/shared-types';
 
 describe('Phase 2C — Android Companion & Notification Evidence Ingestion Suite', () => {
 

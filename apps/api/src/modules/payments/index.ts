@@ -2,10 +2,10 @@ import { Router, Response } from 'express';
 import mongoose from 'mongoose';
 import { PaymentRequestModel, MerchantBankAccountModel, findMerchantByIdDefensive } from '../../database/models.js';
 import { requireAuth, AuthenticatedRequest } from '../../middleware/auth.js';
-import { CreatePaymentRequestSchema } from '@rgs-ledger/validation';
-import { ApiResponse, CancelPaymentResponse } from '@rgs-ledger/api-contracts';
-import { PaymentStatus } from '@rgs-ledger/shared-types';
-import { UpiAdapterFactory } from '@rgs-ledger/upi-adapter';
+import { CreatePaymentRequestSchema } from '@nexvrapay/validation';
+import { ApiResponse, CancelPaymentResponse } from '@nexvrapay/api-contracts';
+import { PaymentStatus } from '@nexvrapay/shared-types';
+import { UpiAdapterFactory } from '@nexvrapay/upi-adapter';
 import { security } from '../../utils/security.js';
 import { platformConfigService } from '../admin/platform-config.service.js';
 

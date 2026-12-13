@@ -4,11 +4,11 @@ import crypto from 'node:crypto';
 import {
   AdminBootstrapSchema,
   UpdatePlatformConfigSchema
-} from '@rgs-ledger/validation';
+} from '@nexvrapay/validation';
 import { security } from '../../utils/security.js';
 import { platformConfigService } from './platform-config.service.js';
 import { sanitizeAuditDetails } from '../audit/index.js';
-import { UserRole } from '@rgs-ledger/shared-types';
+import { UserRole } from '@nexvrapay/shared-types';
 
 describe('Phase 3C.1: Admin Security & Configuration Hardening Test Suite', () => {
   const configuredServerSecret = 'super_secret_server_bootstrap_token_2026';

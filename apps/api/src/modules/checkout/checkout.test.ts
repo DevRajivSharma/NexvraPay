@@ -1,8 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
 import { buildIntentLinks } from 'upipay';
-import { PaymentStatus } from '@rgs-ledger/shared-types';
-import { PublicCheckoutDetails } from '@rgs-ledger/api-contracts';
+import { PaymentStatus } from '@nexvrapay/shared-types';
+import { PublicCheckoutDetails } from '@nexvrapay/api-contracts';
 
 describe('Public Hosted Checkout Data Contract', () => {
   it('constructs public checkout payload without leaking internal merchant credentials', () => {

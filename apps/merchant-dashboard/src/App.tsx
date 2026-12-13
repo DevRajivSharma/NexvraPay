@@ -1,14 +1,14 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { StatusBadge, NonCustodialDisclosureBanner } from '@rgs-ledger/ui';
-import { PaymentStatus } from '@rgs-ledger/shared-types';
+import { StatusBadge, NonCustodialDisclosureBanner, BrandLogo, APP_URLS } from '@nexvrapay/ui';
+import { PaymentStatus } from '@nexvrapay/shared-types';
 import {
   ApiResponse,
   MerchantAnalyticsSummaryDto,
   MerchantAnalyticsTimeseriesDto,
   MerchantOnboardingStatusDto
-} from '@rgs-ledger/api-contracts';
+} from '@nexvrapay/api-contracts';
 
-const API_BASE = (import.meta as any).env?.VITE_API_URL || '';
+const API_BASE = APP_URLS.api;
 
 interface UserSession {
   userId: string;
@@ -531,6 +531,7 @@ function MerchantDashboardApp() {
     }).catch(() => {});
 
     localStorage.removeItem('rgs_access_token');
+    localStorage.removeItem('nexvrapay_refresh_token'); // Clean up any legacy artifact
     localStorage.removeItem('rgs_refresh_token'); // Clean up any legacy artifact
     localStorage.removeItem('rgs_user');
     setAccessToken('');
@@ -2020,7 +2021,7 @@ function MerchantDashboardApp() {
         setUpiVpa('');
 
         if (authMode === 'register') {
-          showFeedback('success', `Welcome to RGS Ledger, ${merchantRaw?.name || sessionUser.email}! Your merchant account has been created.`);
+          showFeedback('success', `Welcome to NexvraPay, ${merchantRaw?.name || sessionUser.email}! Your merchant account has been created.`);
         } else {
           showFeedback('success', `Welcome back, ${merchantRaw?.name || sessionUser.email}! Signed in successfully.`);
         }
@@ -2214,7 +2215,9 @@ function MerchantDashboardApp() {
   if (isCheckingAuth) {
     return (
       <div style={{ fontFamily: 'system-ui, -apple-system, sans-serif', maxWidth: '440px', margin: '96px auto', textAlign: 'center', padding: '0 16px' }}>
-        <h1 style={{ fontSize: '26px', fontWeight: '800', color: '#111827', margin: 0 }}>RGS Ledger</h1>
+        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '12px' }}>
+          <BrandLogo variant="combined" size="lg" theme="light" />
+        </div>
         <p style={{ color: '#6B7280', fontSize: '14px', marginTop: '8px' }}>Restoring merchant session...</p>
         <div style={{ marginTop: '24px', display: 'flex', justifyContent: 'center' }}>
           <div style={{ width: '28px', height: '28px', border: '3px solid #E5E7EB', borderTopColor: '#2563EB', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
@@ -2230,7 +2233,9 @@ function MerchantDashboardApp() {
       <div style={{ fontFamily: 'system-ui, -apple-system, sans-serif', maxWidth: '440px', margin: '48px auto', padding: '0 16px' }}>
         <style>{`@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }`}</style>
         <div style={{ textAlign: 'center', marginBottom: '24px' }}>
-          <h1 style={{ fontSize: '26px', fontWeight: '800', color: '#111827', margin: 0 }}>RGS Ledger</h1>
+          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '8px' }}>
+            <BrandLogo variant="combined" size="lg" theme="light" />
+          </div>
           <p style={{ color: '#4B5563', fontSize: '14px', marginTop: '4px' }}>Merchant Portal & UPI Payment Engine</p>
         </div>
 
@@ -2366,9 +2371,9 @@ function MerchantDashboardApp() {
       {/* Top Navbar */}
       <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #E5E7EB', paddingBottom: '16px', marginBottom: '16px' }}>
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <h1 style={{ fontSize: '22px', fontWeight: '800', margin: 0 }}>RGS Ledger</h1>
-            <span style={{ fontSize: '11px', background: '#DBEAFE', color: '#1E40AF', padding: '2px 8px', borderRadius: '12px', fontWeight: 700 }}>PHASE 1 ENGINE</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <BrandLogo variant="combined" size="md" theme="light" />
+            <span style={{ fontSize: '11px', background: '#DBEAFE', color: '#1E40AF', padding: '2px 8px', borderRadius: '12px', fontWeight: 700 }}>MERCHANT CONSOLE</span>
           </div>
           <p style={{ color: '#6B7280', fontSize: '13px', margin: '2px 0 0 0' }}>
             Merchant: <strong>{profile?.name || user?.email}</strong> &bull; UPI: <strong>{profile?.upiConfig.vpa || 'Not Configured'}</strong>
@@ -5673,7 +5678,7 @@ function MerchantDashboardApp() {
               <div>
                 <h2 style={{ fontSize: '18px', fontWeight: 'bold', margin: 0 }}>Configured API Keys</h2>
                 <p style={{ color: '#6B7280', fontSize: '13px', margin: '2px 0 0 0' }}>
-                  Manage credentials used to connect backend services with RGS Ledger.
+                  Manage credentials used to connect backend services with NexvraPay.
                 </p>
               </div>
               <button
@@ -6168,7 +6173,7 @@ function MerchantDashboardApp() {
 
               {/* Privacy Guarantee Banner */}
               <div style={{ padding: '10px 14px', background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: '8px', marginBottom: '16px', fontSize: '12px', color: '#166534', lineHeight: '18px' }}>
-                🛡️ <strong>On-Device Privacy Guaranteed:</strong> RGS Companion pre-filters notifications on-device using local eligibility heuristics. Personal chats, private messages, passwords, and authentication OTPs are redacted and never uploaded to RGS Ledger.
+                🛡️ <strong>On-Device Privacy Guaranteed:</strong> NexvraPay Companion pre-filters notifications on-device using local eligibility heuristics. Personal chats, private messages, passwords, and authentication OTPs are redacted and never uploaded to NexvraPay.
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>

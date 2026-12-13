@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { NonCustodialDisclosureBanner, StatusBadge } from '@rgs-ledger/ui';
-import { PaymentStatus } from '@rgs-ledger/shared-types';
+import { NonCustodialDisclosureBanner, StatusBadge, BrandLogo, APP_URLS } from '@nexvrapay/ui';
+import { PaymentStatus } from '@nexvrapay/shared-types';
 import {
   PlatformOverviewMetricsDto,
   AdminMerchantSummaryDto,
@@ -8,9 +8,9 @@ import {
   AdminTransactionDto,
   AdminReconciliationCaseDto,
   PlatformConfigDto
-} from '@rgs-ledger/api-contracts';
+} from '@nexvrapay/api-contracts';
 
-const API_BASE = (import.meta as any).env?.VITE_API_URL || 'http://localhost:4000';
+const API_BASE = APP_URLS.api;
 
 interface AdminSession {
   token: string;
@@ -417,11 +417,14 @@ export default function App() {
       <div style={{ minHeight: '100vh', background: '#F9FAFB', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
         <div style={{ maxWidth: '420px', width: '100%', background: '#FFFFFF', border: '1px solid #E5E7EB', borderRadius: '12px', padding: '32px', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)' }}>
           <div style={{ textAlign: 'center', marginBottom: '24px' }}>
+            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '12px' }}>
+              <BrandLogo variant="combined" size="lg" theme="light" />
+            </div>
             <span style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.08em', color: '#4F46E5', textTransform: 'uppercase', background: '#EEF2FF', padding: '4px 10px', borderRadius: '999px' }}>
               Platform Operations
             </span>
-            <h1 style={{ fontSize: '22px', fontWeight: 800, color: '#111827', marginTop: '12px', letterSpacing: '-0.02em' }}>
-              RGS Ledger Admin Console
+            <h1 style={{ fontSize: '20px', fontWeight: 800, color: '#111827', marginTop: '12px', letterSpacing: '-0.02em' }}>
+              Admin Console
             </h1>
             <p style={{ fontSize: '13px', color: '#6B7280', marginTop: '4px' }}>
               Restricted to platform systems administrators
@@ -460,7 +463,7 @@ export default function App() {
                   required
                   value={loginEmail}
                   onChange={(e) => setLoginEmail(e.target.value)}
-                  placeholder="admin@rgsledger.internal"
+                  placeholder="admin@nexvrapay.internal"
                   style={{ width: '100%', boxSizing: 'border-box', padding: '9px 12px', borderRadius: '6px', border: '1px solid #D1D5DB', fontSize: '14px' }}
                 />
               </div>
@@ -512,7 +515,7 @@ export default function App() {
                   required
                   value={loginEmail}
                   onChange={(e) => setLoginEmail(e.target.value)}
-                  placeholder="admin@rgsledger.internal"
+                  placeholder="admin@nexvrapay.internal"
                   style={{ width: '100%', boxSizing: 'border-box', padding: '9px 12px', borderRadius: '6px', border: '1px solid #D1D5DB', fontSize: '14px' }}
                 />
               </div>
@@ -585,8 +588,8 @@ export default function App() {
       <header style={{ background: '#0F172A', color: '#FFFFFF', borderBottom: '1px solid #1E293B', padding: '0 24px' }}>
         <div style={{ maxWidth: '1400px', margin: '0 auto', height: '64px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <div style={{ fontWeight: 800, fontSize: '18px', letterSpacing: '-0.02em', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ color: '#6366F1' }}>RGS Ledger</span>
+            <div style={{ fontWeight: 800, fontSize: '18px', letterSpacing: '-0.02em', display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <BrandLogo variant="combined" size="sm" theme="dark" />
               <span style={{ fontSize: '12px', fontWeight: 600, background: '#312E81', color: '#C7D2FE', padding: '2px 8px', borderRadius: '4px' }}>
                 SYSTEM ADMIN
               </span>
@@ -668,7 +671,7 @@ export default function App() {
               <div style={{ display: 'flex', gap: '12px' }}>
                 <span style={{ fontSize: '18px' }}>ℹ️</span>
                 <div style={{ fontSize: '13px', color: '#1E40AF', lineHeight: '1.5' }}>
-                  <strong>Financial & Architecture Disclosure:</strong> RGS Ledger is a non-custodial evidence-matching platform. Total payment request value represents customer QR payment intent. Only value in <strong>SUCCESS</strong> status satisfies the independent dual-source verification policy (Email + Android companion push notification).
+                  <strong>Financial & Architecture Disclosure:</strong> NexvraPay is a non-custodial evidence-matching platform. Total payment request value represents customer QR payment intent. Only value in <strong>SUCCESS</strong> status satisfies the independent dual-source verification policy (Email + Android companion push notification).
                 </div>
               </div>
             </div>

@@ -2,9 +2,9 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { defaultWebhookService } from './webhooks/webhook.service.js';
-import { isValidWebhookUrl, EnvironmentSchema } from '@rgs-ledger/validation';
+import { isValidWebhookUrl, EnvironmentSchema } from '@nexvrapay/validation';
 import { defaultBackgroundJobService } from './background-jobs/index.js';
-import { PaymentStatus } from '@rgs-ledger/shared-types';
+import { PaymentStatus } from '@nexvrapay/shared-types';
 
 describe('Phase 5A: Comprehensive Security, Reliability & Production Readiness Audit', () => {
   describe('1. Webhook SSRF & TOCTOU DNS Rebinding Protection', () => {

@@ -6,7 +6,7 @@ import {
   TransactionType,
   EvidenceTemplate,
   TemplateVersionHistory
-} from '@rgs-ledger/shared-types';
+} from '@nexvrapay/shared-types';
 import { EvidenceTemplateModel, PaymentEvidenceModel, AuditLogModel } from '../../database/models.js';
 
 export interface CreateTemplateInput {

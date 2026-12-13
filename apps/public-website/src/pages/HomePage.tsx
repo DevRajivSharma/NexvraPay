@@ -1,4 +1,5 @@
 import React from 'react';
+import { BrandLogo } from '@nexvrapay/ui';
 import { APP_URLS, getMerchantSignupUrl } from '../config/urls.js';
 
 export interface HomePageProps {
@@ -14,6 +15,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
           {/* Left Column: Value Proposition */}
           <div>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '6px 12px', background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: '20px', marginBottom: '20px' }}>
+              <BrandLogo variant="symbol" size="xs" decorative />
               <span style={{ fontSize: '12px', fontWeight: 700, color: '#1E40AF' }}>Zero-Custody UPI Infrastructure</span>
               <span style={{ fontSize: '11px', color: '#6B7280' }}>&bull; Direct Bank Settlement</span>
             </div>
@@ -127,7 +129,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
       <section style={{ maxWidth: '1200px', margin: '0 auto', padding: '0 20px', width: '100%', boxSizing: 'border-box' }}>
         <div style={{ textAlign: 'center', maxWidth: '760px', margin: '0 auto 48px' }}>
           <h2 style={{ fontSize: '32px', fontWeight: 800, color: '#111827', margin: '0 0 12px 0' }}>
-            How RGS Ledger Works For Businesses
+            How NexvraPay Works For Businesses
           </h2>
           <p style={{ fontSize: '16px', color: '#6B7280', margin: 0, lineHeight: 1.6 }}>
             Eliminate aggregator middleman custody. You configure your existing merchant UPI ID, generate payment requests, and let our dual-source engine confirm incoming credit evidence.
@@ -162,7 +164,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
             </h2>
           </div>
           <p style={{ fontSize: '15px', lineHeight: 1.6, color: '#78350F', margin: 0 }}>
-            RGS Ledger is strictly a software intelligence and evidence reconciliation layer. Unlike conventional payment gateways, <strong>we never sit in the flow of your money</strong>:
+            NexvraPay is strictly a software intelligence and evidence reconciliation layer. Unlike conventional payment gateways, <strong>we never sit in the flow of your money</strong>:
           </p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '16px', marginTop: '10px' }}>
             <div style={{ background: '#FFFFFF', padding: '14px 18px', borderRadius: '8px', border: '1px solid #FDE68A' }}>
@@ -223,7 +225,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
               Integrate in Minutes With Our REST API & SDK
             </h2>
             <p style={{ fontSize: '14px', lineHeight: 1.6, color: '#9CA3AF', margin: '0 0 24px 0' }}>
-              Full API key management, sandbox testing credentials, HMAC-SHA256 signed webhooks, and our published Node.js client (`@rgs-ledger/sdk`).
+              Full API key management, sandbox testing credentials, HMAC-SHA256 signed webhooks, and our published Node.js client (`@nexvrapay/sdk`).
             </p>
             <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
               <a
@@ -264,10 +266,10 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
 
           {/* Code Snippet Box */}
           <div style={{ background: '#0F172A', border: '1px solid #334155', borderRadius: '10px', padding: '20px', fontFamily: 'monospace', fontSize: '12px', overflowX: 'auto', lineHeight: 1.5, color: '#E2E8F0' }}>
-            <div style={{ color: '#64748B', marginBottom: '8px' }}>// Create UPI payment with @rgs-ledger/sdk</div>
-            <div><span style={{ color: '#F472B6' }}>import</span> &#123; RgsLedgerClient &#125; <span style={{ color: '#F472B6' }}>from</span> <span style={{ color: '#A5B4FC' }}>&apos;@rgs-ledger/sdk&apos;</span>;</div>
+            <div style={{ color: '#64748B', marginBottom: '8px' }}>// Create UPI payment with @nexvrapay/sdk</div>
+            <div><span style={{ color: '#F472B6' }}>import</span> &#123; NexvraPayClient &#125; <span style={{ color: '#F472B6' }}>from</span> <span style={{ color: '#A5B4FC' }}>&apos;@nexvrapay/sdk&apos;</span>;</div>
             <br />
-            <div><span style={{ color: '#38BDF8' }}>const</span> client = <span style={{ color: '#F472B6' }}>new</span> <span style={{ color: '#38BDF8' }}>RgsLedgerClient</span>(&#123;</div>
+            <div><span style={{ color: '#38BDF8' }}>const</span> client = <span style={{ color: '#F472B6' }}>new</span> <span style={{ color: '#38BDF8' }}>NexvraPayClient</span>(&#123;</div>
             <div style={{ paddingLeft: '16px' }}>keyId: <span style={{ color: '#A5B4FC' }}>&apos;rgs_live_abc123&apos;</span>,</div>
             <div style={{ paddingLeft: '16px' }}>secret: <span style={{ color: '#A5B4FC' }}>&apos;rgs_sec_xyz789&apos;</span></div>
             <div>&#125;);</div>

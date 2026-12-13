@@ -5,7 +5,7 @@ import {
   CreateMerchantBankAccountSchema,
   normalizeAccountIdentifier,
   isValidUpiVpa
-} from '@rgs-ledger/validation';
+} from '@nexvrapay/validation';
 
 class MockMerchantRepository implements IMerchantRepository {
   merchants: Map<string, any> = new Map();

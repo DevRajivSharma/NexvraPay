@@ -1,9 +1,9 @@
 services:
   - type: web
-    name: rgs-ledger-api
+    name: nexvrapay-api
     env: node
     plan: free
-    buildCommand: npm ci --include=dev && npm run build --workspace=@rgs-ledger/api
+    buildCommand: npm ci --include=dev && npm run build --workspace=@nexvrapay/api
     startCommand: node apps/api/dist/server.js
     envVars:
       - key: NODE_VERSION

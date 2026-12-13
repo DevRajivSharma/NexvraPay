@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { APP_URLS } from '../config/urls.js';
-import { MerchantOnboardingStatusDto } from '@rgs-ledger/api-contracts';
+import { MerchantOnboardingStatusDto } from '@nexvrapay/api-contracts';
 
 export interface OnboardingWizardProps {
   token: string;
@@ -205,7 +205,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({ token, onCom
               Step 2: Receiving UPI Bank Account
             </h2>
             <p style={{ fontSize: '13px', color: '#6B7280', margin: '0 0 20px 0' }}>
-              Configure your existing merchant UPI ID. <strong>Customer money transfers directly to this account</strong>. RGS Ledger does not hold funds.
+              Configure your existing merchant UPI ID. <strong>Customer money transfers directly to this account</strong>. NexvraPay does not hold funds.
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div>

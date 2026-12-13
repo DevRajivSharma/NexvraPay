@@ -22,7 +22,7 @@ async function bootstrap() {
   }
 
   const server = app.listen(config.PORT, '0.0.0.0', () => {
-    logger.info(`RGS Ledger API listening on 0.0.0.0:${config.PORT}`, {
+    logger.info(`NexvraPay API listening on 0.0.0.0:${config.PORT}`, {
       environment: config.NODE_ENV,
       port: config.PORT
     });
@@ -57,6 +57,6 @@ async function bootstrap() {
 }
 
 bootstrap().catch((error) => {
-  logger.error('Failed to start RGS Ledger API server', { error: error.message });
+  logger.error('Failed to start NexvraPay API server', { error: error.message });
   process.exit(1);
 });

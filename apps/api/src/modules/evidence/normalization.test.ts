@@ -5,7 +5,7 @@ import {
   EvidenceChannel,
   EvidenceStatus,
   TransactionType
-} from '@rgs-ledger/shared-types';
+} from '@nexvrapay/shared-types';
 import { EvidenceNormalizer } from './evidence-normalizer.js';
 
 describe('Phase 2A — Evidence Normalization Engine', () => {

@@ -9,12 +9,12 @@ import {
   EvidenceStatus,
   TransactionType,
   TemplateLifecycleStatus
-} from '@rgs-ledger/shared-types';
+} from '@nexvrapay/shared-types';
 import {
   PairDeviceSchema,
   DeviceHeartbeatSchema,
   IngestAndroidEvidenceSchema
-} from '@rgs-ledger/validation';
+} from '@nexvrapay/validation';
 import {
   AndroidDeviceModel,
   DevicePairingCodeModel,

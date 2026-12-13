@@ -6,9 +6,9 @@ import {
   SuspendMerchantSchema,
   UpdatePlatformConfigSchema,
   AdminResolveReconciliationSchema
-} from '@rgs-ledger/validation';
+} from '@nexvrapay/validation';
 import { security } from '../../utils/security.js';
-import { PaymentStatus, UserRole } from '@rgs-ledger/shared-types';
+import { PaymentStatus, UserRole } from '@nexvrapay/shared-types';
 
 describe('Phase 3C: Admin Dashboard & Platform Operations Test Suite', () => {
   const mockAdminId = '674b0c7410f9b329c011e400';

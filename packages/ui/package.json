@@ -5,6 +5,10 @@
   "type": "module",
   "main": "src/index.tsx",
   "types": "src/index.tsx",
+  "exports": {
+    ".": "./src/index.tsx",
+    "./urls": "./src/urls.ts"
+  },
   "private": true,
   "dependencies": {
     "@nexvrapay/shared-types": "*"

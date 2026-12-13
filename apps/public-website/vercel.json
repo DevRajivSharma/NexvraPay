@@ -1,6 +1,34 @@
 {
   "framework": "vite",
   "cleanUrls": true,
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.nexvrapay.online"
+        }
+      ],
+      "destination": "https://nexvrapay.online/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/login",
+      "destination": "https://app.nexvrapay.online/",
+      "permanent": false
+    },
+    {
+      "source": "/signup",
+      "destination": "https://app.nexvrapay.online/",
+      "permanent": false
+    },
+    {
+      "source": "/register",
+      "destination": "https://app.nexvrapay.online/",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     {
       "source": "/privacy",

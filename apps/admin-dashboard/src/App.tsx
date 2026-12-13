@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { NonCustodialDisclosureBanner, StatusBadge, BrandLogo } from '@nexvrapay/ui';
+import { NonCustodialDisclosureBanner, StatusBadge, BrandLogo, APP_URLS } from '@nexvrapay/ui';
 import { PaymentStatus } from '@nexvrapay/shared-types';
 import {
   PlatformOverviewMetricsDto,
@@ -10,7 +10,7 @@ import {
   PlatformConfigDto
 } from '@nexvrapay/api-contracts';
 
-const API_BASE = (import.meta as any).env?.VITE_API_URL || 'http://localhost:4000';
+const API_BASE = APP_URLS.api;
 
 interface AdminSession {
   token: string;

@@ -1,6 +1,7 @@
 import React from 'react';
 import { PaymentStatus } from '@nexvrapay/shared-types';
 export * from './BrandLogo.js';
+export * from './urls.js';
 
 /**
  * Visual badge for Payment Status

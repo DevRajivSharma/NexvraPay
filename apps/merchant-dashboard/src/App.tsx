@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { StatusBadge, NonCustodialDisclosureBanner, BrandLogo } from '@nexvrapay/ui';
+import { StatusBadge, NonCustodialDisclosureBanner, BrandLogo, APP_URLS } from '@nexvrapay/ui';
 import { PaymentStatus } from '@nexvrapay/shared-types';
 import {
   ApiResponse,
@@ -8,7 +8,7 @@ import {
   MerchantOnboardingStatusDto
 } from '@nexvrapay/api-contracts';
 
-const API_BASE = (import.meta as any).env?.VITE_API_URL || '';
+const API_BASE = APP_URLS.api;
 
 interface UserSession {
   userId: string;

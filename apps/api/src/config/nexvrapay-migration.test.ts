@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { EnvironmentSchema } from '@nexvrapay/validation';
 import { NexvraPayClient, RgsLedgerClient } from '@nexvrapay/sdk';
+import { resolveAppUrls, normalizeApiBaseUrl, PRODUCTION_URLS, DEVELOPMENT_URLS } from '@nexvrapay/ui/urls';
 import { openApiSpec } from '../docs/openapi.js';
 
 describe('NexvraPay Rebranding & Domain Migration Verification', () => {
@@ -24,7 +25,7 @@ describe('NexvraPay Rebranding & Domain Migration Verification', () => {
       ENCRYPTION_KEY_HEX: 'abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789',
       SCHEDULER_SHARED_SECRET: 'prod_scheduler_secret_16_chars_min',
       ADMIN_BOOTSTRAP_SECRET: 'prod_admin_bootstrap_secret_16_chars',
-      GOOGLE_OAUTH_REDIRECT_URI: 'https://api.nexvrapay.online/v1/integrations/gmail/callback'
+      GOOGLE_OAUTH_REDIRECT_URI: 'https://api.nexvrapay.online/v1/integrations/gmail/callback',
     });
 
     assert.equal(validProd.API_BASE_URL, 'https://api.nexvrapay.online');
@@ -50,16 +51,22 @@ describe('NexvraPay Rebranding & Domain Migration Verification', () => {
     assert.equal(RgsLedgerClient, NexvraPayClient);
   });
 
-  test('4. Root vercel.json redirects auth routes to app.nexvrapay.online', () => {
+  test('4. Root and public-website vercel.json redirect www -> canonical and auth routes -> app.nexvrapay.online/', () => {
     const rootDir = process.cwd();
-    const vercelConfigPath = path.resolve(rootDir, 'vercel.json');
-    const vercelConfig = JSON.parse(fs.readFileSync(vercelConfigPath, 'utf8'));
+    for (const rel of ['vercel.json', 'apps/public-website/vercel.json']) {
+      const vercelConfigPath = path.resolve(rootDir, rel);
+      const vercelConfig = JSON.parse(fs.readFileSync(vercelConfigPath, 'utf8'));
 
-    const loginRedirect = vercelConfig.redirects.find((r: any) => r.source === '/login');
-    const signupRedirect = vercelConfig.redirects.find((r: any) => r.source === '/signup');
+      const wwwRedirect = vercelConfig.redirects.find(
+        (r: any) => r.has?.some((h: any) => h.value === 'www.nexvrapay.online')
+      );
+      const loginRedirect = vercelConfig.redirects.find((r: any) => r.source === '/login');
+      const signupRedirect = vercelConfig.redirects.find((r: any) => r.source === '/signup');
 
-    assert.equal(loginRedirect?.destination, 'https://app.nexvrapay.online/login');
-    assert.equal(signupRedirect?.destination, 'https://app.nexvrapay.online/signup');
+      assert.equal(wwwRedirect?.destination, 'https://nexvrapay.online/:path*', `${rel} must redirect www`);
+      assert.equal(loginRedirect?.destination, 'https://app.nexvrapay.online/', `${rel} must redirect /login`);
+      assert.equal(signupRedirect?.destination, 'https://app.nexvrapay.online/', `${rel} must redirect /signup`);
+    }
   });
 
   test('5. Cloudflare Worker wrangler.toml dispatches to api.nexvrapay.online', () => {
@@ -70,6 +77,51 @@ describe('NexvraPay Rebranding & Domain Migration Verification', () => {
     assert.ok(
       content.includes('https://api.nexvrapay.online/api/v1/background-jobs/dispatch'),
       'wrangler.toml must target https://api.nexvrapay.online/api/v1/background-jobs/dispatch'
+    );
+  });
+
+  test('6. Centralized URL config returns production defaults without VITE_* env vars', () => {
+    const prod = resolveAppUrls({ isProd: true, env: {} });
+    assert.deepEqual(prod, PRODUCTION_URLS);
+    assert.equal(prod.website, 'https://nexvrapay.online');
+    assert.equal(prod.merchantDashboard, 'https://app.nexvrapay.online');
+    assert.equal(prod.adminDashboard, 'https://admin.nexvrapay.online');
+    assert.equal(prod.hostedCheckout, 'https://checkout.nexvrapay.online');
+    assert.equal(prod.developerPortal, 'https://docs.nexvrapay.online');
+    assert.equal(prod.api, 'https://api.nexvrapay.online');
+
+    // Empty VITE_* strings must never cause empty fallbacks in production
+    const emptyOverrides = resolveAppUrls({
+      isProd: true,
+      env: { VITE_API_URL: '   ', VITE_MERCHANT_DASHBOARD_URL: '' },
+    });
+    assert.equal(emptyOverrides.api, 'https://api.nexvrapay.online');
+    assert.equal(emptyOverrides.merchantDashboard, 'https://app.nexvrapay.online');
+  });
+
+  test('7. Centralized URL config supports optional VITE_* overrides and local dev defaults', () => {
+    const dev = resolveAppUrls({ isProd: false, env: {} });
+    assert.deepEqual(dev, DEVELOPMENT_URLS);
+
+    const overridden = resolveAppUrls({
+      isProd: true,
+      env: {
+        VITE_API_URL: 'https://staging-api.nexvrapay.online/api/v1/',
+        VITE_MERCHANT_DASHBOARD_URL: 'https://staging-app.nexvrapay.online/',
+      },
+    });
+    assert.equal(overridden.api, 'https://staging-api.nexvrapay.online');
+    assert.equal(overridden.merchantDashboard, 'https://staging-app.nexvrapay.online');
+  });
+
+  test('8. Frontend API endpoint construction appends /api/v1 exactly once', () => {
+    const base = normalizeApiBaseUrl('https://api.nexvrapay.online/');
+    assert.equal(`${base}/api/v1/auth/login`, 'https://api.nexvrapay.online/api/v1/auth/login');
+    assert.equal(`${base}/api/v1/admin/auth/login`, 'https://api.nexvrapay.online/api/v1/admin/auth/login');
+    assert.equal(`${base}/api/v1/checkout/chk_123`, 'https://api.nexvrapay.online/api/v1/checkout/chk_123');
+    assert.equal(
+      normalizeApiBaseUrl('https://api.nexvrapay.online/api/v1/'),
+      'https://api.nexvrapay.online'
     );
   });
 });

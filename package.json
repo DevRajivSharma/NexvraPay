@@ -16,6 +16,7 @@
     "@nexvrapay/api-contracts": "./packages/api-contracts/src/index.ts",
     "@nexvrapay/validation": "./packages/validation/src/index.ts",
     "@nexvrapay/ui": "./packages/ui/src/index.tsx",
+    "@nexvrapay/ui/urls": "./packages/ui/src/urls.ts",
     "@nexvrapay/upi-adapter": "./packages/upi-adapter/src/index.ts",
     "@nexvrapay/sdk": "./packages/sdk/src/index.ts"
   },

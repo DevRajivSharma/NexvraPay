@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { StatusBadge, NonCustodialDisclosureBanner, BrandLogo } from '@nexvrapay/ui';
+import { StatusBadge, NonCustodialDisclosureBanner, BrandLogo, APP_URLS } from '@nexvrapay/ui';
 import { PaymentStatus } from '@nexvrapay/shared-types';
 import { PublicCheckoutDetails, PublicPaymentLinkDetails, ApiResponse } from '@nexvrapay/api-contracts';
 
-const API_BASE = (import.meta as any).env?.VITE_API_URL || '';
+const API_BASE = APP_URLS.api;
 
 export default function App() {
   const [sessionRef, setSessionRef] = useState<string>(() => {

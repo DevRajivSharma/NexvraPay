@@ -31,6 +31,7 @@
       "@nexvrapay/validation": ["packages/validation/src/index.ts"],
       "@nexvrapay/validation/*": ["packages/validation/src/*"],
       "@nexvrapay/ui": ["packages/ui/src/index.tsx"],
+      "@nexvrapay/ui/urls": ["packages/ui/src/urls.ts"],
       "@nexvrapay/ui/*": ["packages/ui/src/*"],
       "@nexvrapay/upi-adapter": ["packages/upi-adapter/src/index.ts"],
       "@nexvrapay/upi-adapter/*": ["packages/upi-adapter/src/*"],

@@ -28,22 +28,22 @@
 
 ---
 
-## 2. Frontend Applications (Vercel)
+## 2. Frontend Applications (Vercel) — Optional Overrides Only
 
-Each Vite frontend reads its build-time `VITE_*` variables from Vercel Project Environment Variables:
+> **No Vercel `VITE_*` environment variables are required for standard production deployments.** All five frontends share [`packages/ui/src/urls.ts`](packages/ui/src/urls.ts), which automatically defaults to the production `nexvrapay.online` URLs whenever built for production and not running on `localhost` / `127.0.0.1`. Configure `VITE_*` variables in Vercel **only** if you need to override defaults (e.g., for a staging preview).
 
-| Vercel Project | Variable Name | Old Non-Secret Value | New Required Value |
+| Vercel Project | Variable Name | Optional Override Default | Required? |
 |---|---|---|---|
-| `public-website` (`nexvrapay.online`) | `VITE_WEBSITE_URL` | `https://rgsledger.rajivsharma.online` | `https://nexvrapay.online` |
-| `public-website` | `VITE_MERCHANT_DASHBOARD_URL` | `https://app.rgsledger.rajivsharma.online` | `https://app.nexvrapay.online` |
-| `public-website` | `VITE_HOSTED_CHECKOUT_URL` | `https://pay.rgsledger.rajivsharma.online` | `https://checkout.nexvrapay.online` |
-| `public-website` | `VITE_ADMIN_DASHBOARD_URL` | `https://admin.rgsledger.rajivsharma.online` | `https://admin.nexvrapay.online` |
-| `public-website` | `VITE_DEVELOPER_PORTAL_URL` | `https://docs.rgsledger.rajivsharma.online` | `https://docs.nexvrapay.online` |
-| `public-website` | `VITE_API_URL` | `https://api.rgsledger.rajivsharma.online` | `https://api.nexvrapay.online` |
-| `merchant-dashboard` (`app.nexvrapay.online`) | `VITE_API_URL` | `https://api.rgsledger.rajivsharma.online` | `https://api.nexvrapay.online` |
-| `admin-dashboard` (`admin.nexvrapay.online`) | `VITE_API_URL` | `https://api.rgsledger.rajivsharma.online` | `https://api.nexvrapay.online` |
-| `hosted-checkout` (`checkout.nexvrapay.online`) | `VITE_API_URL` | `https://api.rgsledger.rajivsharma.online` | `https://api.nexvrapay.online` |
-| `developer-portal` (`docs.nexvrapay.online`) | `VITE_API_URL` | `https://api.rgsledger.rajivsharma.online` | `https://api.nexvrapay.online` |
+| `public-website` (`nexvrapay.online`) | `VITE_WEBSITE_URL` | `https://nexvrapay.online` | Optional |
+| `public-website` | `VITE_MERCHANT_DASHBOARD_URL` | `https://app.nexvrapay.online` | Optional |
+| `public-website` | `VITE_HOSTED_CHECKOUT_URL` | `https://checkout.nexvrapay.online` | Optional |
+| `public-website` | `VITE_ADMIN_DASHBOARD_URL` | `https://admin.nexvrapay.online` | Optional |
+| `public-website` | `VITE_DEVELOPER_PORTAL_URL` | `https://docs.nexvrapay.online` | Optional |
+| `public-website` | `VITE_API_URL` | `https://api.nexvrapay.online` | Optional |
+| `merchant-dashboard` (`app.nexvrapay.online`) | `VITE_API_URL` | `https://api.nexvrapay.online` | Optional |
+| `admin-dashboard` (`admin.nexvrapay.online`) | `VITE_API_URL` | `https://api.nexvrapay.online` | Optional |
+| `hosted-checkout` (`checkout.nexvrapay.online`) | `VITE_API_URL` | `https://api.nexvrapay.online` | Optional |
+| `developer-portal` (`docs.nexvrapay.online`) | `VITE_API_URL` | `https://api.nexvrapay.online` | Optional |
 
 ---
 

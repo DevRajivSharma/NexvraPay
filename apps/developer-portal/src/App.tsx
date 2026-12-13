@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { NonCustodialDisclosureBanner, BrandLogo } from '@nexvrapay/ui';
+import { NonCustodialDisclosureBanner, BrandLogo, APP_URLS } from '@nexvrapay/ui';
 import { openApiSpec } from './openapi.js';
 
 type Tab =
@@ -20,7 +20,7 @@ export default function App() {
 
   // Interactive API Explorer States
   const [explorerEndpoint, setExplorerEndpoint] = useState<string>('create-payment');
-  const [explorerBaseUrl, setExplorerBaseUrl] = useState<string>('http://localhost:4000');
+  const [explorerBaseUrl, setExplorerBaseUrl] = useState<string>(APP_URLS.api);
   const [explorerKeyId, setExplorerKeyId] = useState<string>('rgs_test_demo1234567890');
   const [explorerSecret, setExplorerSecret] = useState<string>('rgs_sec_test_demo1234567890abcdef');
   const [explorerCustomRef, setExplorerCustomRef] = useState<string>('plink_sample123');
@@ -233,7 +233,7 @@ export default function App() {
 
           <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
             <a
-              href="/openapi.json"
+              href={`${APP_URLS.api}/openapi.json`}
               target="_blank"
               rel="noreferrer"
               style={{ color: '#93C5FD', fontSize: '12px', textDecoration: 'none', fontWeight: 600, border: '1px solid #1E40AF', padding: '6px 12px', borderRadius: '6px' }}

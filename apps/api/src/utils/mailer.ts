@@ -1,15 +1,21 @@
 /**
- * Configurable SMTP Mailer Adapter (Zero-Cost Ready, TLS-Enforced)
+ * Configurable Transactional Mailer Adapter
  *
- * Environment variables:
- *   SMTP_HOST, SMTP_PORT, SMTP_SECURE, SMTP_USER, SMTP_PASS, SMTP_FROM_EMAIL, SMTP_FROM_NAME
+ * Supports two server-side transports:
+ *   1. HTTP External Email API (`EMAIL_PROVIDER=http`)
+ *      - EMAIL_API_URL (HTTPS required in production, e.g. https://mailapi-ashy.vercel.app)
+ *      - EMAIL_API_KEY (Bearer secret; server-side only, never exposed to frontends)
+ *      - EMAIL_API_TIMEOUT_MS (optional, default 15000 ms)
+ *   2. Direct SMTP (`EMAIL_PROVIDER=smtp`, default when EMAIL_PROVIDER is unset)
+ *      - SMTP_HOST, SMTP_PORT, SMTP_SECURE, SMTP_USER, SMTP_PASS, SMTP_FROM_EMAIL, SMTP_FROM_NAME
  *
  * Security properties:
- * - Enforces TLS certificate validation (rejectUnauthorized: true).
- * - Refuses to transmit SMTP AUTH credentials over an unencrypted TCP socket.
+ * - Never exposes EMAIL_API_KEY, SMTP passwords, tokens, OTPs, bodies, or recipient emails in logs/errors.
+ * - HTTP transport uses `redirect: 'error'` so redirects never forward the Bearer secret.
+ * - HTTP transport does NOT retry ambiguous failures and does NOT silently fall back to SMTP.
+ * - SMTP transport enforces TLS certificate verification (rejectUnauthorized: true) and refuses
+ *   plaintext AUTH credentials.
  * - Rejects CR/LF/angle-bracket characters in envelope addresses and subjects (injection protection).
- * - Parses multi-line SMTP responses properly (waits for /^\d{3} / final line).
- * - Never logs credentials, verification tokens, or password reset tokens.
  */
 import net from 'node:net';
 import tls from 'node:tls';
@@ -24,16 +30,80 @@ export interface SmtpConfig {
   fromName: string;
 }
 
+export interface HttpEmailConfig {
+  endpointUrl: string;
+  apiKey: string;
+  timeoutMs: number;
+}
+
 export interface EmailSendResult {
   sent: boolean;
   configured: boolean;
+  messageId?: string;
   reason?: string;
+}
+
+export type EmailProvider = 'http' | 'smtp';
+
+export interface MailerServiceOptions {
+  env?: NodeJS.ProcessEnv;
+  fetchImpl?: typeof fetch;
 }
 
 function isSafeAddress(addr: string): boolean {
   if (!addr || typeof addr !== 'string') return false;
   if (/[\r\n<>]/.test(addr)) return false;
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addr.trim());
+}
+
+function isLocalHostname(hostname: string): boolean {
+  const lower = hostname.toLowerCase();
+  return lower === 'localhost' || lower === '127.0.0.1' || lower === '::1' || lower.endsWith('.local');
+}
+
+export function resolveEmailProvider(env: NodeJS.ProcessEnv = process.env): EmailProvider {
+  const raw = (env.EMAIL_PROVIDER || '').trim().toLowerCase();
+  if (raw === 'http') return 'http';
+  return 'smtp';
+}
+
+export function getHttpEmailConfig(env: NodeJS.ProcessEnv = process.env): HttpEmailConfig | null {
+  const rawUrl = (env.EMAIL_API_URL || '').trim();
+  const apiKey = (env.EMAIL_API_KEY || '').trim();
+  if (!rawUrl || !apiKey) {
+    return null;
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return null;
+  }
+
+  const isProd = env.NODE_ENV === 'production';
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    return null;
+  }
+  if (isProd && (parsed.protocol !== 'https:' || isLocalHostname(parsed.hostname))) {
+    return null;
+  }
+
+  // Strip trailing slashes or an already-appended /api/email/send path so we hit the fixed route exactly once
+  const cleanPath = parsed.pathname.replace(/\/+$/, '').replace(/\/api\/email\/send$/i, '');
+  const endpointUrl = `${parsed.origin}${cleanPath}/api/email/send`;
+
+  const parsedTimeout = Number(env.EMAIL_API_TIMEOUT_MS || 15_000);
+  const timeoutMs =
+    Number.isFinite(parsedTimeout) && parsedTimeout >= 1_000 && parsedTimeout <= 60_000
+      ? Math.floor(parsedTimeout)
+      : 15_000;
+
+  return {
+    endpointUrl,
+    apiKey,
+    timeoutMs
+  };
 }
 
 export function getSmtpConfig(env: NodeJS.ProcessEnv = process.env): SmtpConfig | null {
@@ -64,61 +134,247 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
+function sanitizeBaseDashboardUrl(raw?: string): string {
+  const fallback = 'https://app.nexvrapay.online';
+  if (!raw || typeof raw !== 'string') return fallback;
+  try {
+    const parsed = new URL(raw.trim());
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return fallback;
+    return `${parsed.origin}${parsed.pathname.replace(/\/+$/, '')}`;
+  } catch {
+    return fallback;
+  }
+}
+
 export function buildVerificationEmail(params: { to: string; merchantName: string; token: string; dashboardUrl?: string }) {
-  const baseUrl = (params.dashboardUrl || 'https://app.nexvrapay.online').replace(/\/+$/, '');
+  const baseUrl = sanitizeBaseDashboardUrl(params.dashboardUrl);
   const link = `${baseUrl}/?verifyEmailToken=${encodeURIComponent(params.token)}`;
+  const safeName = params.merchantName.replace(/[\r\n]+/g, ' ').trim() || 'Merchant';
+
   return {
-    subject: 'Verify your NexvraPay merchant account email',
+    subject: 'Verify your NexvraPay account',
     text: [
-      `Hello ${params.merchantName.replace(/[\r\n]+/g, ' ')},`,
+      `Hello ${safeName},`,
       '',
-      'Please verify your NexvraPay account email address using the link below (valid for 24 hours):',
+      'Please verify your NexvraPay merchant account email address using the link below (valid for 24 hours):',
       link,
       '',
       'Or enter this verification token inside Onboarding & Live > Account & Business Profile:',
       params.token,
       '',
-      'If you did not create a NexvraPay account, you can safely ignore this email.'
+      'Security notice: This single-use link expires in 24 hours. If you did not create a NexvraPay account, you can safely ignore this email.',
+      '',
+      '— NexvraPay',
+      'https://nexvrapay.online'
     ].join('\n'),
-    html: `<div style="font-family:system-ui,sans-serif;max-width:560px;margin:0 auto;color:#111827">
-  <h2>Verify your NexvraPay email</h2>
-  <p>Hello ${escapeHtml(params.merchantName)},</p>
-  <p>Please verify your account email address to unlock Live Mode onboarding eligibility. This link expires in 24 hours.</p>
-  <p><a href="${escapeHtml(link)}" style="display:inline-block;padding:10px 18px;background:#2563EB;color:#FFFFFF;text-decoration:none;border-radius:6px;font-weight:600">Verify Email Address</a></p>
-  <p style="font-size:12px;color:#6B7280">If you did not create a NexvraPay account, you can safely ignore this message.</p>
-</div>`
+    html: `<!DOCTYPE html>
+<html lang="en">
+<body style="margin:0;padding:24px;background:#F3F4F6;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#111827">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;margin:0 auto;background:#FFFFFF;border-radius:12px;border:1px solid #E5E7EB;overflow:hidden">
+    <tr>
+      <td style="padding:20px 28px;background:#0F172A;color:#FFFFFF">
+        <strong style="font-size:18px;letter-spacing:-0.01em">NexvraPay</strong>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:28px">
+        <h2 style="margin:0 0 12px 0;font-size:20px;color:#111827">Verify your account email</h2>
+        <p style="margin:0 0 14px 0;font-size:14px;line-height:1.5;color:#374151">Hello ${escapeHtml(safeName)},</p>
+        <p style="margin:0 0 20px 0;font-size:14px;line-height:1.5;color:#374151">Please confirm your email address to complete your NexvraPay account verification and unlock Live Mode onboarding eligibility.</p>
+        <p style="margin:0 0 22px 0">
+          <a href="${escapeHtml(link)}" style="display:inline-block;padding:12px 22px;background:#2563EB;color:#FFFFFF;text-decoration:none;border-radius:8px;font-size:14px;font-weight:600">Verify Email Address</a>
+        </p>
+        <p style="margin:0 0 8px 0;font-size:12px;color:#6B7280">This single-use link expires in <strong>24 hours</strong>.</p>
+        <p style="margin:0;font-size:12px;line-height:1.5;color:#6B7280">Security notice: If you did not create a NexvraPay account, you can safely ignore this message.</p>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:14px 28px;background:#F9FAFB;border-top:1px solid #E5E7EB;font-size:11px;color:#6B7280">
+        NexvraPay &bull; <a href="https://nexvrapay.online" style="color:#2563EB;text-decoration:none">nexvrapay.online</a>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`
   };
 }
 
 export function buildPasswordResetEmail(params: { to: string; token: string; dashboardUrl?: string }) {
-  const baseUrl = (params.dashboardUrl || 'https://app.nexvrapay.online').replace(/\/+$/, '');
+  const baseUrl = sanitizeBaseDashboardUrl(params.dashboardUrl);
   const link = `${baseUrl}/?resetPasswordToken=${encodeURIComponent(params.token)}`;
+
   return {
     subject: 'Reset your NexvraPay password',
     text: [
       'A password reset was requested for your NexvraPay account.',
       '',
-      'Use the link below within 1 hour to set a new password:',
+      'Use the single-use link below within 1 hour to set a new password:',
       link,
       '',
-      'If you did not request this, you can safely ignore this email. Your password will remain unchanged.'
+      'Security notice: If you did not request a password reset, you can safely ignore this email. Your password will remain unchanged. Existing sessions are revoked once a reset completes.',
+      '',
+      '— NexvraPay',
+      'https://nexvrapay.online'
     ].join('\n'),
-    html: `<div style="font-family:system-ui,sans-serif;max-width:560px;margin:0 auto;color:#111827">
-  <h2>Password Reset Request</h2>
-  <p>A password reset was requested for your NexvraPay account. This single-use link expires in 1 hour.</p>
-  <p><a href="${escapeHtml(link)}" style="display:inline-block;padding:10px 18px;background:#2563EB;color:#FFFFFF;text-decoration:none;border-radius:6px;font-weight:600">Reset Password</a></p>
-  <p style="font-size:12px;color:#6B7280">If you did not request this, ignore this email. Existing sessions are revoked once a password reset succeeds.</p>
-</div>`
+    html: `<!DOCTYPE html>
+<html lang="en">
+<body style="margin:0;padding:24px;background:#F3F4F6;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#111827">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;margin:0 auto;background:#FFFFFF;border-radius:12px;border:1px solid #E5E7EB;overflow:hidden">
+    <tr>
+      <td style="padding:20px 28px;background:#0F172A;color:#FFFFFF">
+        <strong style="font-size:18px;letter-spacing:-0.01em">NexvraPay</strong>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:28px">
+        <h2 style="margin:0 0 12px 0;font-size:20px;color:#111827">Reset your password</h2>
+        <p style="margin:0 0 20px 0;font-size:14px;line-height:1.5;color:#374151">A password reset was requested for your NexvraPay account. Click the button below to choose a new password.</p>
+        <p style="margin:0 0 22px 0">
+          <a href="${escapeHtml(link)}" style="display:inline-block;padding:12px 22px;background:#2563EB;color:#FFFFFF;text-decoration:none;border-radius:8px;font-size:14px;font-weight:600">Reset Password</a>
+        </p>
+        <p style="margin:0 0 8px 0;font-size:12px;color:#6B7280">This single-use link expires in <strong>1 hour</strong>.</p>
+        <p style="margin:0;font-size:12px;line-height:1.5;color:#6B7280">Security notice: If you did not request this, you can safely ignore this message. Existing sessions are revoked once a password reset succeeds.</p>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:14px 28px;background:#F9FAFB;border-top:1px solid #E5E7EB;font-size:11px;color:#6B7280">
+        NexvraPay &bull; <a href="https://nexvrapay.online" style="color:#2563EB;text-decoration:none">nexvrapay.online</a>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`
   };
 }
 
 export class MailerService {
+  private readonly envOverride?: NodeJS.ProcessEnv;
+  private readonly fetchImpl: typeof fetch;
+
+  constructor(options?: MailerServiceOptions) {
+    this.envOverride = options?.env;
+    this.fetchImpl = options?.fetchImpl ?? globalThis.fetch;
+  }
+
+  private getEnv(): NodeJS.ProcessEnv {
+    return this.envOverride ?? process.env;
+  }
+
   public isConfigured(): boolean {
-    return getSmtpConfig() !== null;
+    const env = this.getEnv();
+    if (resolveEmailProvider(env) === 'http') {
+      return getHttpEmailConfig(env) !== null;
+    }
+    return getSmtpConfig(env) !== null;
   }
 
   public async sendMail(params: { to: string; subject: string; text: string; html: string }): Promise<EmailSendResult> {
-    const cfg = getSmtpConfig();
+    const env = this.getEnv();
+    const provider = resolveEmailProvider(env);
+
+    if (provider === 'http') {
+      return this.sendViaHttp(params, env);
+    }
+    return this.sendViaSmtp(params, env);
+  }
+
+  private async sendViaHttp(
+    params: { to: string; subject: string; text: string; html: string },
+    env: NodeJS.ProcessEnv
+  ): Promise<EmailSendResult> {
+    const cfg = getHttpEmailConfig(env);
+    if (!cfg) {
+      return {
+        sent: false,
+        configured: false,
+        reason: 'HTTP email transport is not configured (requires valid HTTPS EMAIL_API_URL and EMAIL_API_KEY).'
+      };
+    }
+
+    if (!isSafeAddress(params.to)) {
+      return {
+        sent: false,
+        configured: true,
+        reason: 'Invalid recipient email address.'
+      };
+    }
+
+    const safeSubject = params.subject.replace(/[\r\n]+/g, ' ').trim();
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), cfg.timeoutMs);
+
+    try {
+      const response = await this.fetchImpl(cfg.endpointUrl, {
+        method: 'POST',
+        redirect: 'error', // Never allow redirects to forward Authorization: Bearer secret
+        signal: controller.signal,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${cfg.apiKey}`
+        },
+        body: JSON.stringify({
+          to: params.to.trim(),
+          subject: safeSubject,
+          html: params.html,
+          text: params.text
+        })
+      });
+
+      if (!response.ok) {
+        return {
+          sent: false,
+          configured: true,
+          reason: `Email API rejected delivery with HTTP ${response.status}.`
+        };
+      }
+
+      let data: any;
+      try {
+        data = await response.json();
+      } catch {
+        return {
+          sent: false,
+          configured: true,
+          reason: 'Email API returned malformed JSON response.'
+        };
+      }
+
+      if (!data || data.success !== true) {
+        return {
+          sent: false,
+          configured: true,
+          reason: 'Email API reported unsuccessful delivery.'
+        };
+      }
+
+      return {
+        sent: true,
+        configured: true,
+        ...(typeof data.messageId === 'string' && data.messageId ? { messageId: data.messageId } : {})
+      };
+    } catch (err: any) {
+      if (err?.name === 'AbortError') {
+        return {
+          sent: false,
+          configured: true,
+          reason: 'Email API request timed out.'
+        };
+      }
+      return {
+        sent: false,
+        configured: true,
+        reason: 'Email API network request failed or redirect was rejected.'
+      };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private async sendViaSmtp(
+    params: { to: string; subject: string; text: string; html: string },
+    env: NodeJS.ProcessEnv
+  ): Promise<EmailSendResult> {
+    const cfg = getSmtpConfig(env);
     if (!cfg) {
       return {
         sent: false,

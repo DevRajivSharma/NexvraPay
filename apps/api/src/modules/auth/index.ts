@@ -385,7 +385,7 @@ export class AuthService {
         ? genericMessage
         : sendRes.configured
           ? 'Unable to deliver verification email right now. Please try again later.'
-          : 'Outbound SMTP email delivery is not configured on this environment.',
+          : 'Outbound email delivery is not configured on this environment.',
       ...(config.NODE_ENV !== 'production' ? { devToken: rawToken } : {})
     };
   }

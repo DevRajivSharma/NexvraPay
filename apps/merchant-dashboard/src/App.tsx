@@ -427,6 +427,7 @@ function MerchantDashboardApp() {
 
   // Onboarding status (Phase 4B)
   const [onboardingStatus, setOnboardingStatus] = useState<MerchantOnboardingStatusDto | null>(null);
+  const [resendingEmailVerification, setResendingEmailVerification] = useState(false);
 
   // Payment Links states (Phase 3A)
   const [paymentLinks, setPaymentLinks] = useState<PaymentLinkItem[]>([]);
@@ -3007,7 +3008,130 @@ function MerchantDashboardApp() {
           {/* Create Payment Card */}
           <div style={{ background: '#FFFFFF', padding: '20px', borderRadius: '12px', border: '1px solid #E5E7EB', boxShadow: '0 2px 4px rgba(0,0,0,0.04)' }}>
             <h2 style={{ fontSize: '16px', fontWeight: 'bold', margin: '0 0 12px 0' }}>Create UPI Payment Request</h2>
-            <form onSubmit={handleCreatePayment} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            {(() => {
+              const isLiveCreationBlocked =
+                activeEnv === 'PRODUCTION' &&
+                Boolean(onboardingStatus && onboardingStatus.liveActivationStatus !== 'ACTIVE');
+              const isEmailUnverified = onboardingStatus?.emailVerified === false;
+
+              const handleResendVerificationFromBanner = async () => {
+                if (!user?.email || resendingEmailVerification) return;
+                setResendingEmailVerification(true);
+                try {
+                  const res = await fetch(`${API_BASE}/api/v1/auth/resend-verification`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: user.email })
+                  });
+                  const json = await res.json();
+                  if (!res.ok || !json.success) {
+                    showFeedback('error', json?.error?.message || 'Unable to resend verification email.');
+                  } else if (json.data?.sent) {
+                    showFeedback('success', 'Verification email sent. Check your inbox and spam folder.');
+                  } else if (json.data?.deliveryConfigured === false) {
+                    showFeedback('error', json.data?.message || 'Email delivery is not configured on this server.');
+                  } else {
+                    showFeedback('error', json.data?.message || 'Unable to deliver verification email right now.');
+                  }
+                } catch {
+                  showFeedback('error', 'Network error while requesting verification email.');
+                } finally {
+                  setResendingEmailVerification(false);
+                }
+              };
+
+              return (
+                <>
+                  {isLiveCreationBlocked && (
+                    <div
+                      data-testid="live-mode-blocker-banner"
+                      style={{
+                        background: '#FFFBEB',
+                        border: '1px solid #F59E0B',
+                        borderRadius: '8px',
+                        padding: '12px',
+                        marginBottom: '14px',
+                        fontSize: '12px',
+                        color: '#92400E'
+                      }}
+                    >
+                      <div style={{ fontWeight: 700, marginBottom: '4px' }}>
+                        Live Mode is not active ({onboardingStatus?.liveActivationStatus || 'NOT_READY'})
+                      </div>
+                      <div style={{ marginBottom: '6px', lineHeight: '1.4' }}>
+                        {onboardingStatus?.recommendedNextAction ||
+                          onboardingStatus?.readinessMessage ||
+                          'Complete onboarding requirements before creating standard Live Mode payments.'}
+                      </div>
+                      <div style={{ marginBottom: '10px', fontSize: '11px' }}>
+                        Email status:{' '}
+                        <strong style={{ color: isEmailUnverified ? '#B91C1C' : '#047857' }}>
+                          {isEmailUnverified ? 'Unverified' : 'Verified'}
+                        </strong>
+                      </div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveTab('onboarding');
+                            fetchOnboardingStatus();
+                          }}
+                          style={{
+                            padding: '6px 10px',
+                            background: '#2563EB',
+                            color: '#FFFFFF',
+                            border: 'none',
+                            borderRadius: '6px',
+                            fontSize: '12px',
+                            fontWeight: 600,
+                            cursor: 'pointer'
+                          }}
+                        >
+                          Complete Onboarding
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            localStorage.setItem('nexvra_env', 'SANDBOX');
+                            activeEnvRef.current = 'SANDBOX';
+                            setActiveEnv('SANDBOX');
+                          }}
+                          style={{
+                            padding: '6px 10px',
+                            background: '#FFFFFF',
+                            color: '#92400E',
+                            border: '1px solid #F59E0B',
+                            borderRadius: '6px',
+                            fontSize: '12px',
+                            fontWeight: 600,
+                            cursor: 'pointer'
+                          }}
+                        >
+                          Switch to Test Mode
+                        </button>
+                        {isEmailUnverified && user?.email && (
+                          <button
+                            type="button"
+                            disabled={resendingEmailVerification}
+                            onClick={handleResendVerificationFromBanner}
+                            style={{
+                              padding: '6px 10px',
+                              background: '#FFFFFF',
+                              color: '#1F2937',
+                              border: '1px solid #D1D5DB',
+                              borderRadius: '6px',
+                              fontSize: '12px',
+                              fontWeight: 600,
+                              cursor: resendingEmailVerification ? 'not-allowed' : 'pointer'
+                            }}
+                          >
+                            {resendingEmailVerification ? 'Sending...' : 'Resend Verification Email'}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                  <form onSubmit={handleCreatePayment} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#4B5563', marginBottom: '4px' }}>Collection Bank Account</label>
                 <select
@@ -3107,12 +3231,29 @@ function MerchantDashboardApp() {
 
               <button
                 type="submit"
-                disabled={creatingPayment}
-                style={{ marginTop: '8px', padding: '10px', background: '#2563EB', color: '#FFF', border: 'none', borderRadius: '6px', fontSize: '14px', fontWeight: 700, cursor: 'pointer' }}
+                disabled={creatingPayment || isLiveCreationBlocked}
+                style={{
+                  marginTop: '8px',
+                  padding: '10px',
+                  background: isLiveCreationBlocked ? '#9CA3AF' : '#2563EB',
+                  color: '#FFF',
+                  border: 'none',
+                  borderRadius: '6px',
+                  fontSize: '14px',
+                  fontWeight: 700,
+                  cursor: isLiveCreationBlocked ? 'not-allowed' : 'pointer'
+                }}
               >
-                {creatingPayment ? 'Generating QR...' : 'Generate Payment & QR'}
+                {creatingPayment
+                  ? 'Generating QR...'
+                  : isLiveCreationBlocked
+                    ? 'Live Mode Locked — Complete Onboarding'
+                    : 'Generate Payment & QR'}
               </button>
             </form>
+                </>
+              );
+            })()}
           </div>
 
           {/* Gmail Evidence Integration Card */}

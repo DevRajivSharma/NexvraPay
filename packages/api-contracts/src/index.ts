@@ -178,6 +178,9 @@ export interface PublicCheckoutDetails {
   expiresAt: string;
   isExpired: boolean;
   disclosure: string;
+  environment?: 'SANDBOX' | 'PRODUCTION';
+  isSandbox?: boolean;
+  simulationToken?: string;
 }
 
 /** Ingestion DTOs */
@@ -746,6 +749,26 @@ export interface OnboardingChecksDto {
   androidTemplateApproved: boolean;
 }
 
+export type LiveActivationStatus =
+  | 'NOT_READY'
+  | 'READY_FOR_VERIFICATION'
+  | 'VERIFICATION_PENDING'
+  | 'READY_FOR_ACTIVATION'
+  | 'ACTIVE'
+  | 'ACTION_REQUIRED'
+  | 'SUSPENDED';
+
+export interface OnboardingRequirementItemDto {
+  key: string;
+  label: string;
+  status: 'COMPLETED' | 'PENDING' | 'ACTION_REQUIRED' | 'BLOCKED' | 'UNDER_REVIEW';
+  requiredForLive: boolean;
+  explanation: string;
+  actionLabel?: string;
+  actionTab?: string;
+  lastVerifiedAt?: string | null;
+}
+
 export interface MerchantOnboardingStatusDto {
   currentStep: 'business' | 'upi' | 'email' | 'android' | 'templates' | 'review' | 'completed';
   completedSteps: string[];
@@ -755,6 +778,31 @@ export interface MerchantOnboardingStatusDto {
   readinessStatus: 'NOT_READY' | 'PARTIALLY_READY' | 'FULLY_READY';
   readinessMessage: string;
   missingCapabilities: string[];
+  accountStatus?: 'ACTIVE' | 'SUSPENDED' | 'PENDING_VERIFICATION';
+  emailVerified?: boolean;
+  sandboxAccess?: {
+    enabled: boolean;
+    reason?: string;
+  };
+  liveActivationStatus?: LiveActivationStatus;
+  liveActivationEligible?: boolean;
+  platformLiveEnabled?: boolean;
+  requireAdminApprovalForLive?: boolean;
+  recommendedNextAction?: string;
+  liveWorkflowVerifiedAt?: string | null;
+  liveActivationRequestedAt?: string | null;
+  liveActivationReviewedAt?: string | null;
+  liveActivationRejectionReason?: string | null;
+  integrationHealth?: {
+    gmailStatus: 'NOT_CONNECTED' | 'CONNECTED' | 'INITIAL_SYNC_PENDING' | 'HEALTHY' | 'TOKEN_REFRESH_FAILED' | 'REVOKED' | 'RECONNECT_REQUIRED' | 'ERROR';
+    gmailLastSyncAt?: string | null;
+    gmailError?: string | null;
+    androidStatus: 'NOT_PAIRED' | 'ONLINE' | 'OFFLINE_OR_STALE' | 'PERMISSION_MISSING' | 'SYNC_FAILING' | 'REVOKED';
+    androidLastSeenAt?: string | null;
+    androidNotificationAccess?: boolean;
+    androidPendingSyncCount?: number;
+  };
+  requirements?: OnboardingRequirementItemDto[];
 }
 
 export interface UpdateOnboardingStepRequest {

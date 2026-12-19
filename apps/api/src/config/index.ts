@@ -49,7 +49,7 @@ try {
     // eslint-disable-next-line no-console
     console.error('FATAL: Environment validation failed:');
     // eslint-disable-next-line no-console
-    console.error(error.errors || error);
+    console.error(error.issues || error.errors || error);
     process.exit(1);
   }
 }

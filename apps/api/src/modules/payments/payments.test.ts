@@ -533,7 +533,7 @@ describe('PaymentService — Payment Engine & Lifecycle', () => {
     const setupMocks = () => {
       const origFindOne = MerchantBankAccountModel.findOne;
       (MerchantBankAccountModel as any).findOne = (query: any) => {
-        let match = mockBankAccounts.find(acc => {
+        const match = mockBankAccounts.find(acc => {
           if (query._id && acc._id !== query._id.toString()) return false;
           if (query.merchantId && acc.merchantId !== query.merchantId.toString()) return false;
           if (query.isActive !== undefined && acc.isActive !== query.isActive) return false;

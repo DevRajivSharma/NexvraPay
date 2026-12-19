@@ -34,7 +34,7 @@ merchantAnalyticsRouter.get(
 
       const summary = await merchantAnalyticsService.getAnalyticsSummary(
         merchantId,
-        validation.data
+        { ...validation.data, environment: req.environment || 'PRODUCTION' }
       );
 
       res.json({
@@ -71,7 +71,7 @@ merchantAnalyticsRouter.get(
 
       const timeseries = await merchantAnalyticsService.getTimeseries(
         merchantId,
-        validation.data
+        { ...validation.data, environment: req.environment || 'PRODUCTION' }
       );
 
       res.json({
@@ -108,7 +108,7 @@ merchantAnalyticsRouter.get(
 
       const { filename, csv } = await merchantAnalyticsService.generateCsvReport(
         merchantId,
-        validation.data
+        { ...validation.data, environment: req.environment || 'PRODUCTION' }
       );
 
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');

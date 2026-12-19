@@ -11,7 +11,8 @@ router.use(requireAuth);
  */
 router.post('/', requireScope('links:write'), async (req: AuthenticatedRequest, res: Response, next) => {
   try {
-    const link = await defaultPaymentLinkService.createPaymentLink(req.merchantId!, req.body, req.user?.userId);
+    const environment = req.environment || 'PRODUCTION';
+    const link = await defaultPaymentLinkService.createPaymentLink(req.merchantId!, req.body, req.user?.userId, environment);
     const response: ApiResponse = {
       success: true,
       data: { link },
@@ -38,7 +39,8 @@ router.get('/', requireScope('links:read'), async (req: AuthenticatedRequest, re
       status,
       search,
       limit,
-      skip
+      skip,
+      environment: req.environment || 'PRODUCTION'
     });
 
     const response: ApiResponse = {
@@ -57,7 +59,7 @@ router.get('/', requireScope('links:read'), async (req: AuthenticatedRequest, re
  */
 router.get('/:id', requireScope('links:read'), async (req: AuthenticatedRequest, res: Response, next) => {
   try {
-    const result = await defaultPaymentLinkService.getPaymentLinkById(req.merchantId!, req.params.id!);
+    const result = await defaultPaymentLinkService.getPaymentLinkById(req.merchantId!, req.params.id!, req.environment || 'PRODUCTION');
     const response: ApiResponse = {
       success: true,
       data: result,
@@ -74,7 +76,7 @@ router.get('/:id', requireScope('links:read'), async (req: AuthenticatedRequest,
  */
 router.post('/:id/revoke', requireScope('links:write'), async (req: AuthenticatedRequest, res: Response, next) => {
   try {
-    const link = await defaultPaymentLinkService.revokePaymentLink(req.merchantId!, req.params.id!, req.user?.userId);
+    const link = await defaultPaymentLinkService.revokePaymentLink(req.merchantId!, req.params.id!, req.user?.userId, req.environment || 'PRODUCTION');
     const response: ApiResponse = {
       success: true,
       data: { link },
@@ -89,7 +91,7 @@ router.post('/:id/revoke', requireScope('links:write'), async (req: Authenticate
 
 router.delete('/:id', requireScope('links:write'), async (req: AuthenticatedRequest, res: Response, next) => {
   try {
-    const link = await defaultPaymentLinkService.revokePaymentLink(req.merchantId!, req.params.id!, req.user?.userId);
+    const link = await defaultPaymentLinkService.revokePaymentLink(req.merchantId!, req.params.id!, req.user?.userId, req.environment || 'PRODUCTION');
     const response: ApiResponse = {
       success: true,
       data: { link },

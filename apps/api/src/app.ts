@@ -27,6 +27,7 @@ import { adminRouter } from './modules/admin/index.js';
 import { auditRouter } from './modules/audit/index.js';
 import { backgroundJobsRouter } from './modules/background-jobs/index.js';
 import { contactRouter } from './modules/contact/index.js';
+import { sandboxRouter } from './modules/sandbox/index.js';
 import { openApiSpec } from './docs/openapi.js';
 
 export function createApp() {
@@ -94,6 +95,7 @@ export function createApp() {
   apiV1.use('/audit', auditRouter);
   apiV1.use('/background-jobs', backgroundJobsRouter);
   apiV1.use('/contact', contactRouter);
+  apiV1.use('/sandbox', sandboxRouter);
 
   app.use('/api/v1', apiV1);
   app.use('/v1', apiV1);

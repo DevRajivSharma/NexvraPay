@@ -1,5 +1,5 @@
 import { Router, Response } from 'express';
-import { requireAuth, AuthenticatedRequest } from '../../middleware/auth.js';
+import { requireAuth, requireMerchantSession, AuthenticatedRequest } from '../../middleware/auth.js';
 import { PaymentEvidenceModel } from '../../database/models.js';
 import {
   EvidenceStatus,
@@ -15,7 +15,7 @@ export * from './evidence-normalizer.js';
 export * from './evidence-ingestion.service.js';
 
 const router = Router();
-router.use(requireAuth);
+router.use(requireAuth, requireMerchantSession);
 
 /**
  * GET /v1/evidence - Retrieves paginated normalized evidence records for the authenticated merchant
@@ -26,7 +26,10 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
     const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string, 10) || 20));
     const skip = (page - 1) * limit;
 
-    const query: Record<string, any> = { merchantId: req.merchantId! };
+    const query: Record<string, any> = {
+      merchantId: req.merchantId!,
+      environment: req.environment || 'PRODUCTION'
+    };
 
     if (typeof req.query.channel === 'string' && req.query.channel.trim()) query.channel = req.query.channel.trim();
     if (typeof req.query.provider === 'string' && req.query.provider.trim()) query.provider = req.query.provider.trim();

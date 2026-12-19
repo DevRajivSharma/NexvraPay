@@ -14,7 +14,8 @@ export async function connectDatabase(): Promise<typeof mongoose> {
       maxPoolSize: config.MONGODB_MAX_POOL_SIZE,
       minPoolSize: config.MONGODB_MIN_POOL_SIZE,
       serverSelectionTimeoutMS: 5000,
-      socketTimeoutMS: 45000
+      socketTimeoutMS: 45000,
+      autoIndex: config.NODE_ENV !== 'production'
     });
 
     isConnected = true;

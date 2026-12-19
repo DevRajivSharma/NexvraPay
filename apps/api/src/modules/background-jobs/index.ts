@@ -108,6 +108,7 @@ export class BackgroundJobService {
     const now = new Date();
     const expiredPending = await PaymentRequestModel.find({
       status: PaymentStatus.PENDING,
+      environment: { $in: ['SANDBOX', 'PRODUCTION'] },
       expiresAt: { $lt: now }
     })
       .limit(batchSize)
@@ -116,27 +117,31 @@ export class BackgroundJobService {
     let count = 0;
     for (const paymentDoc of expiredPending) {
       const payment = paymentDoc as any;
+      const paymentEnv = payment.environment === 'SANDBOX' ? 'SANDBOX' : 'PRODUCTION';
       try {
         await PaymentRequestModel.findByIdAndUpdate(payment._id, {
           $set: { status: PaymentStatus.EXPIRED }
         });
 
-        // Dispatch PAYMENT_EXPIRED webhook
+        // Dispatch PAYMENT_EXPIRED webhook strictly within payment's environment
         await defaultWebhookService.dispatchEvent(
           payment.merchantId.toString(),
           WebhookEventType.PAYMENT_EXPIRED,
           {
+            environment: paymentEnv,
             paymentRequestId: payment._id.toString(),
             orderId: payment.orderId,
             amountPaise: payment.amountPaise,
             status: PaymentStatus.EXPIRED,
             expiresAt: payment.expiresAt
-          }
+          },
+          paymentEnv
         ).catch(() => {});
 
         // Audit log
         await AuditLogModel.create({
           merchantId: payment.merchantId,
+          environment: paymentEnv,
           action: 'PAYMENT_EXPIRED_SWEEP',
           resource: 'payment_requests',
           resourceId: payment._id.toString(),
@@ -163,6 +168,7 @@ export class BackgroundJobService {
     const now = new Date();
     const expiredPartial = await PaymentRequestModel.find({
       status: PaymentStatus.PARTIAL_SUCCESS,
+      environment: { $in: ['SANDBOX', 'PRODUCTION'] },
       expiresAt: { $lt: now }
     })
       .limit(batchSize)
@@ -171,6 +177,7 @@ export class BackgroundJobService {
     let count = 0;
     for (const paymentDoc of expiredPartial) {
       const payment = paymentDoc as any;
+      const paymentEnv = payment.environment === 'SANDBOX' ? 'SANDBOX' : 'PRODUCTION';
       try {
         await PaymentRequestModel.findByIdAndUpdate(payment._id, {
           $set: {
@@ -179,9 +186,10 @@ export class BackgroundJobService {
           }
         });
 
-        // Ensure reconciliation case exists
+        // Ensure reconciliation case exists within same environment
         const existingCase = await ReconciliationCaseModel.findOne({
           merchantId: payment.merchantId,
+          environment: paymentEnv,
           paymentRequestId: payment._id,
           caseType: ReconciliationCaseType.MISSING_SECOND_SOURCE
         });
@@ -189,6 +197,7 @@ export class BackgroundJobService {
         if (!existingCase) {
           await ReconciliationCaseModel.create({
             merchantId: payment.merchantId,
+            environment: paymentEnv,
             paymentRequestId: payment._id,
             caseType: ReconciliationCaseType.MISSING_SECOND_SOURCE,
             severity: 'HIGH',
@@ -206,17 +215,19 @@ export class BackgroundJobService {
           });
         }
 
-        // Dispatch Webhook
+        // Dispatch Webhook strictly within payment's environment
         await defaultWebhookService.dispatchEvent(
           payment.merchantId.toString(),
           WebhookEventType.PAYMENT_RECONCILIATION_REQUIRED,
           {
+            environment: paymentEnv,
             paymentRequestId: payment._id.toString(),
             orderId: payment.orderId,
             amountPaise: payment.amountPaise,
             status: PaymentStatus.RECONCILIATION_REQUIRED,
             reviewReason: 'PARTIAL_PAYMENT_EXPIRED_WITHOUT_SECOND_SOURCE'
-          }
+          },
+          paymentEnv
         ).catch(() => {});
 
         count++;
@@ -241,9 +252,17 @@ export class BackgroundJobService {
       try {
         const payload = ev.payload || {};
         const merchantId = payload.merchantId || ev.aggregateId;
+        const evEnv = ev.environment || payload.environment;
+
+        if (evEnv !== 'SANDBOX' && evEnv !== 'PRODUCTION') {
+          await OutboxEventModel.findByIdAndUpdate(ev._id, {
+            $set: { status: 'FAILED' }
+          });
+          continue;
+        }
 
         if (merchantId) {
-          await defaultWebhookService.dispatchEvent(merchantId, ev.eventType, payload);
+          await defaultWebhookService.dispatchEvent(merchantId, ev.eventType, payload, evEnv);
         }
 
         await OutboxEventModel.findByIdAndUpdate(ev._id, {

@@ -1,11 +1,12 @@
 import crypto from 'crypto';
 import { PaymentLinkModel, PaymentRequestModel, MerchantBankAccountModel, AuditLogModel, findMerchantByIdDefensive } from '../../database/models.js';
 import { CreatePaymentLinkSchema, InitiateLinkPaymentSchema } from '@nexvrapay/validation';
-import { PaymentLinkStatus, PaymentStatus } from '@nexvrapay/shared-types';
+import { PaymentLinkStatus, PaymentStatus, EnvironmentType } from '@nexvrapay/shared-types';
 import { PaymentLinkDto, PublicPaymentLinkDetails } from '@nexvrapay/api-contracts';
 import { UpiAdapterFactory } from '@nexvrapay/upi-adapter';
 import { buildIntentLinks } from 'upipay';
 import { config } from '../../config/index.js';
+import { merchantOnboardingService } from '../merchants/merchant-onboarding.service.js';
 
 export class PaymentLinkService {
   private upiAdapter = UpiAdapterFactory.getAdapter();
@@ -14,7 +15,12 @@ export class PaymentLinkService {
    * Creates a new Payment Link.
    * Can be fixed-amount or customer-defined (open amount), reusable or single-use.
    */
-  public async createPaymentLink(merchantId: string, input: any, userId?: string): Promise<PaymentLinkDto> {
+  public async createPaymentLink(
+    merchantId: string,
+    input: any,
+    userId?: string,
+    environment: EnvironmentType = 'PRODUCTION'
+  ): Promise<PaymentLinkDto> {
     const validated = CreatePaymentLinkSchema.parse(input);
 
     // Verify merchant existence
@@ -23,8 +29,19 @@ export class PaymentLinkService {
       throw new Error('Merchant account not found');
     }
 
-    // Verify bank account if specified
-    if (validated.bankAccountId) {
+    if (merchant.status === 'SUSPENDED') {
+      const err: any = new Error('Merchant account is suspended');
+      err.code = 'MERCHANT_SUSPENDED';
+      err.statusCode = 403;
+      throw err;
+    }
+
+    if (environment === 'PRODUCTION') {
+      await merchantOnboardingService.assertLiveAccessAllowed(merchantId);
+    }
+
+    // Verify bank account if specified (Production only)
+    if (environment === 'PRODUCTION' && validated.bankAccountId) {
       const bankAccount = await MerchantBankAccountModel.findOne({
         _id: validated.bankAccountId,
         merchantId,
@@ -40,12 +57,13 @@ export class PaymentLinkService {
 
     const linkDoc = await PaymentLinkModel.create({
       merchantId,
+      environment,
       linkReference: linkRef,
       title: validated.title.trim(),
       description: validated.description?.trim(),
       amountPaise: validated.amountPaise ?? null,
       currency: 'INR',
-      bankAccountId: validated.bankAccountId || undefined,
+      bankAccountId: environment === 'PRODUCTION' ? validated.bankAccountId || undefined : undefined,
       isReusable: validated.isReusable ?? true,
       status: PaymentLinkStatus.ACTIVE,
       expiresAt: validated.expiresAt ? new Date(validated.expiresAt) : undefined,
@@ -56,6 +74,7 @@ export class PaymentLinkService {
 
     await AuditLogModel.create({
       merchantId,
+      environment,
       userId,
       action: 'PAYMENT_LINK_CREATED',
       resource: 'payment_links',
@@ -73,10 +92,15 @@ export class PaymentLinkService {
   /**
    * Retrieves a Payment Link by ID for the authenticated merchant.
    */
-  public async getPaymentLinkById(merchantId: string, linkIdOrRef: string): Promise<{ link: PaymentLinkDto; recentPayments: any[] }> {
+  public async getPaymentLinkById(
+    merchantId: string,
+    linkIdOrRef: string,
+    environment: EnvironmentType = 'PRODUCTION'
+  ): Promise<{ link: PaymentLinkDto; recentPayments: any[] }> {
     const isObjectId = linkIdOrRef.match(/^[0-9a-fA-F]{24}$/);
     const linkDoc = await PaymentLinkModel.findOne({
       merchantId,
+      environment,
       $or: isObjectId ? [{ _id: linkIdOrRef }, { linkReference: linkIdOrRef }] : [{ linkReference: linkIdOrRef }]
     });
 
@@ -90,9 +114,10 @@ export class PaymentLinkService {
       await linkDoc.save();
     }
 
-    // Fetch payments initiated via this link
+    // Fetch payments initiated via this link in the same environment
     const recentPayments = await PaymentRequestModel.find({
       merchantId,
+      environment,
       paymentLinkRef: linkDoc.linkReference
     })
       .sort({ createdAt: -1 })
@@ -189,26 +214,17 @@ export class PaymentLinkService {
       throw new Error('Merchant account not found');
     }
 
-    // Resolve target bank account
-    let targetVpa = merchant.upiConfig?.vpa;
-    let bankName = merchant.upiConfig?.businessName || merchant.name;
-    let accountSuffix: string | undefined;
+    const linkEnvironment: EnvironmentType = linkDoc.environment === 'SANDBOX' ? 'SANDBOX' : 'PRODUCTION';
 
-    if (linkDoc.bankAccountId) {
-      const bankAccount = await MerchantBankAccountModel.findOne({
-        _id: linkDoc.bankAccountId,
-        merchantId: linkDoc.merchantId,
-        isActive: true
-      });
-      if (bankAccount) {
-        targetVpa = bankAccount.upiId;
-        bankName = bankAccount.bankName;
-        accountSuffix = bankAccount.accountSuffix;
-      }
+    if (merchant.status === 'SUSPENDED') {
+      const err: any = new Error('Merchant account is suspended');
+      err.code = 'MERCHANT_SUSPENDED';
+      err.statusCode = 403;
+      throw err;
     }
 
-    if (!targetVpa) {
-      throw new Error('Merchant has no active UPI VPA configured to receive payments');
+    if (linkEnvironment === 'PRODUCTION') {
+      await merchantOnboardingService.assertLiveAccessAllowed(linkDoc.merchantId.toString());
     }
 
     // Generate unique order ID and checkout reference for this specific payment attempt
@@ -216,32 +232,64 @@ export class PaymentLinkService {
     const orderId = `PLINK-${Date.now()}-${randomHex}`;
     const checkoutReference = `chk_${crypto.randomBytes(12).toString('hex')}`;
 
-    // Generate UPI URI and QR code
-    const upiResult = await this.upiAdapter.generatePaymentQr({
-      payeeVpa: targetVpa,
-      payeeName: bankName,
-      amountPaise: payableAmountPaise,
-      orderId,
-      note: linkDoc.title
-    });
+    let targetVpa = 'sandbox@nexvrapay.test';
+    let bankName = `${merchant.upiConfig?.businessName || merchant.name} (Test Mode)`;
+    let accountSuffix: string | undefined = 'TEST';
+    let upiUri = `sandbox://nexvrapay.test/pay?ref=${encodeURIComponent(checkoutReference)}&am=${(payableAmountPaise / 100).toFixed(2)}`;
+    let qrDataUrl = `data:image/svg+xml;base64,${Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240"><rect width="240" height="240" rx="16" fill="#FEF3C7" stroke="#F59E0B" stroke-width="4"/><text x="120" y="110" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="#92400E">NEXVRA PAY TEST MODE</text><text x="120" y="136" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#92400E">NON-PAYABLE SIMULATION</text></svg>`, 'utf8').toString('base64')}`;
+
+    if (linkEnvironment === 'PRODUCTION') {
+      // Resolve target bank account
+      targetVpa = merchant.upiConfig?.vpa;
+      bankName = merchant.upiConfig?.businessName || merchant.name;
+      accountSuffix = undefined;
+
+      if (linkDoc.bankAccountId) {
+        const bankAccount = await MerchantBankAccountModel.findOne({
+          _id: linkDoc.bankAccountId,
+          merchantId: linkDoc.merchantId,
+          isActive: true
+        });
+        if (bankAccount) {
+          targetVpa = bankAccount.upiId;
+          bankName = bankAccount.bankName;
+          accountSuffix = bankAccount.accountSuffix;
+        }
+      }
+
+      if (!targetVpa) {
+        throw new Error('Merchant has no active UPI VPA configured to receive payments');
+      }
+
+      const upiResult = await this.upiAdapter.generatePaymentQr({
+        payeeVpa: targetVpa,
+        payeeName: bankName,
+        amountPaise: payableAmountPaise,
+        orderId,
+        note: linkDoc.title
+      });
+      upiUri = upiResult.upiUri;
+      qrDataUrl = upiResult.qrDataUrl;
+    }
 
     const expiryMinutes = 15;
     const expiresAt = new Date(Date.now() + expiryMinutes * 60 * 1000);
 
-    // Create the independent PaymentRequest
+    // Create the independent PaymentRequest inheriting link environment
     const payment = await PaymentRequestModel.create({
       merchantId: linkDoc.merchantId,
+      environment: linkEnvironment,
       orderId,
       amountPaise: payableAmountPaise,
       currency: 'INR',
       description: linkDoc.title,
       merchantVpa: targetVpa,
       merchantName: bankName,
-      bankAccountId: linkDoc.bankAccountId || undefined,
+      bankAccountId: linkEnvironment === 'PRODUCTION' ? linkDoc.bankAccountId || undefined : undefined,
       bankName,
       accountSuffix,
-      upiUri: upiResult.upiUri,
-      qrDataUrl: upiResult.qrDataUrl,
+      upiUri,
+      qrDataUrl,
       checkoutReference,
       status: PaymentStatus.PENDING,
       paymentLinkRef: linkDoc.linkReference,
@@ -257,7 +305,9 @@ export class PaymentLinkService {
     }
     await linkDoc.save();
 
-    const intentLinks = buildIntentLinks(upiResult.upiUri);
+    const intentLinks = linkEnvironment === 'SANDBOX'
+      ? { generic: upiUri, phonepe: upiUri, gpay: upiUri, paytm: upiUri, bhim: upiUri }
+      : buildIntentLinks(upiUri);
 
     return {
       paymentRequestId: payment._id.toString(),
@@ -286,9 +336,9 @@ export class PaymentLinkService {
    */
   public async listPaymentLinks(
     merchantId: string,
-    filter?: { status?: string; search?: string; limit?: number; skip?: number }
+    filter?: { status?: string; search?: string; limit?: number; skip?: number; environment?: EnvironmentType }
   ): Promise<{ links: PaymentLinkDto[]; total: number }> {
-    const query: any = { merchantId };
+    const query: any = { merchantId, environment: filter?.environment || 'PRODUCTION' };
 
     if (filter?.status && filter.status !== 'ALL') {
       query.status = filter.status;
@@ -320,10 +370,16 @@ export class PaymentLinkService {
   /**
    * Revokes a Payment Link.
    */
-  public async revokePaymentLink(merchantId: string, linkIdOrRef: string, userId?: string): Promise<PaymentLinkDto> {
+  public async revokePaymentLink(
+    merchantId: string,
+    linkIdOrRef: string,
+    userId?: string,
+    environment: EnvironmentType = 'PRODUCTION'
+  ): Promise<PaymentLinkDto> {
     const isObjectId = linkIdOrRef.match(/^[0-9a-fA-F]{24}$/);
     const linkDoc = await PaymentLinkModel.findOne({
       merchantId,
+      environment,
       $or: isObjectId ? [{ _id: linkIdOrRef }, { linkReference: linkIdOrRef }] : [{ linkReference: linkIdOrRef }]
     });
 

@@ -1,67 +1,39 @@
 import { Router, Response } from 'express';
 import { requireAuth, AuthenticatedRequest } from '../../middleware/auth.js';
-import { EvidenceProvider } from '@nexvrapay/shared-types';
-import { EvidenceIngestionService } from '../evidence/evidence-ingestion.service.js';
+import { AuditLogModel } from '../../database/models.js';
 
 const router = Router();
 router.use(requireAuth);
 
 /**
- * POST /v1/email-evidence/ingest - Ingestion endpoint for bank credit email evidence
+ * POST /v1/email-evidence/ingest - External manual email evidence ingestion is disabled.
+ * Production email evidence must originate from server-side OAuth integration sync (Gmail/Outlook).
  */
 router.post('/ingest', async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const {
-      provider,
-      providerMessageId,
-      senderEmail,
-      rawText,
-      amountPaise,
-      amountRupees,
-      utr,
-      accountIdentifier,
-      transactionTimestamp
-    } = req.body;
-
-    const targetProvider = provider === 'OUTLOOK' ? EvidenceProvider.OUTLOOK : EvidenceProvider.GMAIL;
-
-    const result = await EvidenceIngestionService.ingestEvidence({
-      merchantId: req.merchantId!,
-      provider: targetProvider,
-      providerMessageId: providerMessageId || `email_${Date.now()}_${Math.random().toString(36).substring(7)}`,
-      senderOrPackage: senderEmail || 'alerts@bank.com',
-      rawText: rawText || JSON.stringify(req.body),
-      amountPaise,
-      amountRupees,
-      utr,
-      accountIdentifier,
-      transactionTimestamp
-    });
-
-    if (result.evidenceId && result.evidenceStatus === 'UNMATCHED') {
-      try {
-        const mongooseMod = await import('mongoose');
-        if (mongooseMod.default?.connection?.readyState === 1) {
-          const { defaultEvidenceMatchingService } = await import('../evidence-matching/index.js');
-          await defaultEvidenceMatchingService.matchEvidenceToPayment(req.merchantId!, result.evidenceId);
-        }
-      } catch {
-        // Non-blocking in test/mock environments
-      }
+  // Record security audit event without storing raw notification/email content or secrets
+  AuditLogModel.create({
+    merchantId: req.merchantId,
+    actorId: req.user?.userId || 'api_key',
+    actorType: req.authType === 'API_KEY' ? 'API_KEY' : 'MERCHANT_USER',
+    action: 'EMAIL_EVIDENCE_MANUAL_INGEST_BLOCKED',
+    entityType: 'PaymentEvidence',
+    entityId: 'blocked',
+    ipAddress: req.ip,
+    metadata: {
+      authType: req.authType,
+      requestedProvider: typeof req.body?.provider === 'string' ? req.body.provider : undefined
     }
+  }).catch(() => {});
 
-    res.status(result.isDuplicate ? 200 : 201).json({
-      success: true,
-      data: result,
-      meta: { timestamp: new Date().toISOString() }
-    });
-  } catch (err: any) {
-    res.status(400).json({
-      success: false,
-      error: { code: 'INGESTION_FAILED', message: err.message },
-      meta: { timestamp: new Date().toISOString() }
-    });
-  }
+  res.status(403).json({
+    success: false,
+    error: {
+      code: 'MANUAL_EMAIL_EVIDENCE_DISABLED',
+      message:
+        'Manual email evidence submission is disabled. Email evidence must originate from a verified server-side OAuth integration.'
+    },
+    meta: { timestamp: new Date().toISOString() }
+  });
 });
 
 export const emailEvidenceRouter = router;

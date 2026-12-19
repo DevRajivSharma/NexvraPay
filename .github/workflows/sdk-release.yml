@@ -1,0 +1,63 @@
+name: SDK Manual Release (Beta / Production)
+
+# Strictly manual dispatch — never auto-publishes on push or tag.
+on:
+  workflow_dispatch:
+    inputs:
+      dist_tag:
+        description: 'npm distribution tag (e.g. beta or latest)'
+        required: true
+        default: 'beta'
+        type: choice
+        options:
+          - beta
+          - latest
+      dry_run:
+        description: 'Run npm publish --dry-run instead of publishing'
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+  id-token: write # Required for npm Trusted Publishing (OIDC)
+
+jobs:
+  sdk-release:
+    name: Validate & Publish nexvrapay
+    runs-on: ubuntu-latest
+    environment: npm-release # Requires manual environment approval in GitHub Settings
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: 'https://registry.npmjs.org'
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Typecheck, Test & Build SDK
+        working-directory: packages/sdk
+        run: |
+          npm run typecheck
+          npm test
+          npm run build
+
+      - name: Inspect Package Contents
+        working-directory: packages/sdk
+        run: npm pack --dry-run
+
+      - name: Publish to npm (OIDC Trusted Publishing)
+        working-directory: packages/sdk
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            npm publish --dry-run --tag "${{ inputs.dist_tag }}" --access public
+          else
+            npm publish --provenance --tag "${{ inputs.dist_tag }}" --access public
+          fi

@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
+import { EnvironmentType } from '@nexvrapay/shared-types';
 import { security, TokenPayload } from '../utils/security.js';
 import { ApiCredentialModel, findMerchantByIdDefensive, findUserByIdDefensive } from '../database/models.js';
 
@@ -8,6 +9,17 @@ export interface AuthenticatedRequest extends Request {
   merchantId?: string;
   authType?: 'JWT' | 'API_KEY';
   apiKey?: any;
+  environment?: EnvironmentType;
+}
+
+function parseExplicitEnvironment(value: unknown): EnvironmentType | null | 'INVALID' {
+  if (value === undefined || value === null || value === '') return null;
+  if (typeof value !== 'string') return 'INVALID';
+  const upper = value.trim().toUpperCase();
+  if (upper === 'SANDBOX' || upper === 'PRODUCTION') {
+    return upper as EnvironmentType;
+  }
+  return 'INVALID';
 }
 
 export async function requireAuth(
@@ -118,6 +130,57 @@ export async function requireAuth(
         return;
       }
 
+      // Verify API key environment consistency against recognized prefix (fail closed)
+      const expectedEnvByPrefix: EnvironmentType | null = apiKeyId.startsWith('rgs_test_')
+        ? 'SANDBOX'
+        : apiKeyId.startsWith('rgs_live_')
+          ? 'PRODUCTION'
+          : null;
+      const storedEnv = keyDoc.environment;
+      if (!expectedEnvByPrefix || (storedEnv !== 'SANDBOX' && storedEnv !== 'PRODUCTION') || storedEnv !== expectedEnvByPrefix) {
+        res.status(401).json({
+          success: false,
+          error: {
+            code: 'INVALID_ENVIRONMENT',
+            message: 'API key has missing, unknown, or prefix-mismatched environment configuration.'
+          },
+          meta: { timestamp: new Date().toISOString() }
+        });
+        return;
+      }
+
+      // Reject any client attempt to override API key environment via headers, query, or body
+      const requestedEnvCandidates = [
+        parseExplicitEnvironment(req.headers['x-nexvra-environment']),
+        parseExplicitEnvironment(req.headers['x-environment']),
+        parseExplicitEnvironment(req.query?.environment),
+        parseExplicitEnvironment((req.body as any)?.environment)
+      ];
+      for (const candidate of requestedEnvCandidates) {
+        if (candidate === 'INVALID') {
+          res.status(400).json({
+            success: false,
+            error: {
+              code: 'INVALID_ENVIRONMENT',
+              message: 'Environment must be either SANDBOX or PRODUCTION.'
+            },
+            meta: { timestamp: new Date().toISOString() }
+          });
+          return;
+        }
+        if (candidate && candidate !== storedEnv) {
+          res.status(403).json({
+            success: false,
+            error: {
+              code: 'ENVIRONMENT_MISMATCH',
+              message: `API key is bound to ${storedEnv} and cannot be overridden to ${candidate}.`
+            },
+            meta: { timestamp: new Date().toISOString() }
+          });
+          return;
+        }
+      }
+
       // Update lastUsedAt asynchronously
       keyDoc.lastUsedAt = new Date();
       keyDoc.save().catch(() => {});
@@ -126,6 +189,7 @@ export async function requireAuth(
       req.merchantId = keyDoc.merchantId.toString();
       req.authType = 'API_KEY';
       req.apiKey = keyDoc;
+      req.environment = storedEnv;
       req.user = {
         userId: 'api_key',
         merchantId: keyDoc.merchantId.toString(),
@@ -204,6 +268,23 @@ export async function requireAuth(
       }
     }
 
+    // Resolve and validate requested environment for dashboard JWT session
+    const headerEnv =
+      parseExplicitEnvironment(req.headers['x-nexvra-environment']) ??
+      parseExplicitEnvironment(req.headers['x-environment']) ??
+      parseExplicitEnvironment(req.query?.environment);
+    if (headerEnv === 'INVALID') {
+      res.status(400).json({
+        success: false,
+        error: {
+          code: 'INVALID_ENVIRONMENT',
+          message: 'Environment must be either SANDBOX or PRODUCTION.'
+        },
+        meta: { timestamp: new Date().toISOString() }
+      });
+      return;
+    }
+
     // Bind authenticated context
     req.authType = 'JWT';
     req.user = {
@@ -211,6 +292,7 @@ export async function requireAuth(
       role: user.role
     };
     req.merchantId = payload.merchantId;
+    req.environment = headerEnv || 'PRODUCTION';
     next();
   } catch (err: any) {
     const isExpired = err.name === 'TokenExpiredError';
@@ -238,7 +320,8 @@ export function requireScope(requiredScope: string) {
 
     if (req.authType === 'API_KEY') {
       const scopes: string[] = req.apiKey?.scopes || [];
-      if (scopes.includes('*') || scopes.includes(requiredScope)) {
+      const [resource] = requiredScope.split(':');
+      if (scopes.includes('*') || scopes.includes(requiredScope) || (resource && scopes.includes(`${resource}:*`))) {
         next();
         return;
       }
@@ -260,6 +343,29 @@ export function requireScope(requiredScope: string) {
       meta: { timestamp: new Date().toISOString() }
     });
   };
+}
+
+/**
+ * Middleware restricting sensitive account, credential, device, and integration management
+ * endpoints to authenticated merchant JWT sessions only (never developer API keys).
+ */
+export function requireMerchantSession(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): void {
+  if (req.authType !== 'JWT' || !req.user || req.user.role === 'MERCHANT_API') {
+    res.status(403).json({
+      success: false,
+      error: {
+        code: 'SESSION_AUTH_REQUIRED',
+        message: 'This operation requires an authenticated merchant dashboard session. API keys are not permitted.'
+      },
+      meta: { timestamp: new Date().toISOString() }
+    });
+    return;
+  }
+  next();
 }
 
 /**

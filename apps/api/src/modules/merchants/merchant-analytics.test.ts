@@ -16,7 +16,7 @@ class MockAnalyticsRepository implements IMerchantAnalyticsRepository {
 
   async aggregatePayments(pipeline: any[]): Promise<any[]> {
     const match = pipeline[0]?.$match || {};
-    let filtered = this.payments.filter((p) => {
+    const filtered = this.payments.filter((p) => {
       if (match.merchantId && p.merchantId.toString() !== match.merchantId.toString()) return false;
       if (match.status && p.status !== match.status) return false;
       if (match.bankAccountId && p.bankAccountId?.toString() !== match.bankAccountId.toString()) return false;
@@ -123,7 +123,7 @@ class MockAnalyticsRepository implements IMerchantAnalyticsRepository {
 
   async aggregateEvidence(pipeline: any[]): Promise<any[]> {
     const match = pipeline[0]?.$match || {};
-    let filtered = this.evidence.filter((e) => {
+    const filtered = this.evidence.filter((e) => {
       if (match.merchantId && e.merchantId.toString() !== match.merchantId.toString()) return false;
       if (match.status?.$ne && e.status === match.status.$ne) return false;
       if (match.bankAccountId && e.bankAccountId?.toString() !== match.bankAccountId.toString()) return false;
@@ -152,7 +152,7 @@ class MockAnalyticsRepository implements IMerchantAnalyticsRepository {
 
   async aggregateReconciliation(pipeline: any[]): Promise<any[]> {
     const match = pipeline[0]?.$match || {};
-    let filtered = this.reconciliation.filter((r) => {
+    const filtered = this.reconciliation.filter((r) => {
       if (match.merchantId && r.merchantId.toString() !== match.merchantId.toString()) return false;
       if (match.bankAccountId && r.bankAccountId?.toString() !== match.bankAccountId.toString()) return false;
       if (match.createdAt?.$gte && new Date(r.createdAt) < new Date(match.createdAt.$gte)) return false;

@@ -17,12 +17,14 @@ router.use(requireAuth);
  */
 router.get('/endpoints', requireScope('webhooks:read'), async (req: AuthenticatedRequest, res: Response, next) => {
   try {
-    const endpoints = await WebhookEndpointModel.find({ merchantId: req.merchantId! }).sort({ createdAt: -1 });
+    const environment = req.environment || 'PRODUCTION';
+    const endpoints = await WebhookEndpointModel.find({ merchantId: req.merchantId!, environment }).sort({ createdAt: -1 });
     const response: ApiResponse = {
       success: true,
       data: {
         endpoints: endpoints.map((e) => ({
           id: e._id.toString(),
+          environment: e.environment || environment,
           url: e.url,
           events: e.events,
           description: e.description,
@@ -59,9 +61,11 @@ router.post('/endpoints', requireScope('webhooks:write'), async (req: Authentica
       return;
     }
 
+    const environment = req.environment || 'PRODUCTION';
     const endpointSecret = validated.secret || `whsec_${crypto.randomBytes(24).toString('hex')}`;
     const endpoint = await WebhookEndpointModel.create({
       merchantId: req.merchantId!,
+      environment,
       url: validated.url,
       secret: endpointSecret,
       events: validated.events && validated.events.length > 0 ? validated.events : ['*'],
@@ -73,6 +77,7 @@ router.post('/endpoints', requireScope('webhooks:write'), async (req: Authentica
       success: true,
       data: {
         id: endpoint._id.toString(),
+        environment: endpoint.environment || environment,
         url: endpoint.url,
         secret: endpointSecret, // Shown on creation so merchant can configure HMAC verification
         events: endpoint.events,
@@ -96,7 +101,8 @@ router.delete('/endpoints/:id', requireScope('webhooks:write'), async (req: Auth
   try {
     const endpoint = await WebhookEndpointModel.findOneAndDelete({
       _id: req.params.id,
-      merchantId: req.merchantId!
+      merchantId: req.merchantId!,
+      environment: req.environment || 'PRODUCTION'
     });
 
     if (!endpoint) {
@@ -124,7 +130,7 @@ router.delete('/endpoints/:id', requireScope('webhooks:write'), async (req: Auth
  */
 router.post('/endpoints/:id/test', requireScope('webhooks:write'), async (req: AuthenticatedRequest, res: Response, next) => {
   try {
-    const result = await defaultWebhookService.testEndpoint(req.merchantId!, req.params.id!);
+    const result = await defaultWebhookService.testEndpoint(req.merchantId!, req.params.id!, req.environment || 'PRODUCTION');
     const response: ApiResponse = {
       success: true,
       data: result,
@@ -149,8 +155,9 @@ router.post('/endpoints/:id/test', requireScope('webhooks:write'), async (req: A
  */
 router.get('/deliveries', requireScope('webhooks:read'), async (req: AuthenticatedRequest, res: Response, next) => {
   try {
+    const environment = req.environment || 'PRODUCTION';
     const limit = req.query.limit ? parseInt(req.query.limit as string, 10) : 50;
-    const deliveries = (await WebhookDeliveryModel.find({ merchantId: req.merchantId! })
+    const deliveries = (await WebhookDeliveryModel.find({ merchantId: req.merchantId!, environment })
       .sort({ createdAt: -1 })
       .limit(limit)
       .lean()) as any[];
@@ -160,6 +167,7 @@ router.get('/deliveries', requireScope('webhooks:read'), async (req: Authenticat
       data: {
         deliveries: deliveries.map((d: any) => ({
           id: d._id.toString(),
+          environment: d.environment || environment,
           endpointId: d.endpointId?.toString(),
           eventId: d.eventId?.toString(),
           eventType: d.eventType,
@@ -185,7 +193,7 @@ router.get('/deliveries', requireScope('webhooks:read'), async (req: Authenticat
  */
 router.post('/deliveries/:id/retry', requireScope('webhooks:write'), async (req: AuthenticatedRequest, res: Response, next) => {
   try {
-    const result = await defaultWebhookService.manualRetryDelivery(req.merchantId!, req.params.id!);
+    const result = await defaultWebhookService.manualRetryDelivery(req.merchantId!, req.params.id!, req.environment || 'PRODUCTION');
     const response: ApiResponse = {
       success: true,
       data: result,

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { StatusBadge, NonCustodialDisclosureBanner, BrandLogo, APP_URLS } from '@nexvrapay/ui';
 import { PaymentStatus } from '@nexvrapay/shared-types';
 import {
@@ -7,6 +7,8 @@ import {
   MerchantAnalyticsTimeseriesDto,
   MerchantOnboardingStatusDto
 } from '@nexvrapay/api-contracts';
+import { HistoricalTransactionsView } from './components/HistoricalTransactionsView';
+import { OnboardingAndLiveActivationView } from './components/OnboardingAndLiveActivationView';
 
 const API_BASE = APP_URLS.api;
 
@@ -340,6 +342,12 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
 }
 
 function MerchantDashboardApp() {
+  const [activeEnv, setActiveEnv] = useState<'SANDBOX' | 'PRODUCTION'>(() =>
+    localStorage.getItem('nexvra_env') === 'SANDBOX' ? 'SANDBOX' : 'PRODUCTION'
+  );
+  const activeEnvRef = useRef<'SANDBOX' | 'PRODUCTION'>(activeEnv);
+  activeEnvRef.current = activeEnv;
+
   const [accessToken, setAccessToken] = useState<string>('');
   const [user, setUser] = useState<UserSession | null>(() => {
     const raw = localStorage.getItem('rgs_user');
@@ -401,7 +409,7 @@ function MerchantDashboardApp() {
   // Evidence Template states
   const [templates, setTemplates] = useState<EvidenceTemplateItem[]>([]);
   const [loadingTemplates, setLoadingTemplates] = useState(false);
-  const [activeTab, setActiveTab] = useState<'overview' | 'analytics' | 'reconciliation' | 'payment-links' | 'api-keys' | 'webhooks' | 'bank-accounts' | 'templates' | 'devices'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'onboarding' | 'analytics' | 'reconciliation' | 'payment-links' | 'api-keys' | 'webhooks' | 'bank-accounts' | 'templates' | 'devices' | 'legacy'>('overview');
   const [templateBankAccountId, setTemplateBankAccountId] = useState<string>('');
 
   // Analytics & Reporting states (Phase 4A)
@@ -545,7 +553,9 @@ function MerchantDashboardApp() {
 
   // Authenticated fetch with automatic token refresh via HttpOnly cookie
   const authFetch = useCallback(async (url: string, options: RequestInit = {}): Promise<Response> => {
+    const requestEnv = activeEnvRef.current;
     const headers = new Headers(options.headers || {});
+    headers.set('X-Nexvra-Environment', requestEnv);
     if (accessToken) {
       headers.set('Authorization', `Bearer ${accessToken}`);
     }
@@ -1945,8 +1955,11 @@ function MerchantDashboardApp() {
       fetchApiKeys();
       fetchWebhooks();
       fetchOnboardingStatus();
+      if (activeTab === 'analytics') {
+        fetchAnalytics();
+      }
     }
-  }, [isCheckingAuth, accessToken, fetchProfile, fetchPayments, fetchGmailStatus, fetchEvidence, fetchTemplates, fetchBankAccounts, fetchDevices, fetchNotificationSources, fetchReconciliationCases, fetchPaymentLinks, fetchApiKeys, fetchWebhooks, fetchOnboardingStatus]);
+  }, [activeEnv, activeTab, isCheckingAuth, accessToken, fetchProfile, fetchPayments, fetchGmailStatus, fetchEvidence, fetchTemplates, fetchBankAccounts, fetchDevices, fetchNotificationSources, fetchReconciliationCases, fetchPaymentLinks, fetchApiKeys, fetchWebhooks, fetchOnboardingStatus]);
 
   // Refetch when tab changes
   useEffect(() => {
@@ -2025,7 +2038,12 @@ function MerchantDashboardApp() {
       const endpoint = authMode === 'login' ? '/api/v1/auth/login' : '/api/v1/auth/register';
       const payload = authMode === 'login'
         ? { email: email.trim().toLowerCase(), password }
-        : { email: email.trim().toLowerCase(), password, merchantName: merchantName.trim(), upiVpa: upiVpa.trim() };
+        : {
+            email: email.trim().toLowerCase(),
+            password,
+            merchantName: merchantName.trim(),
+            ...(upiVpa.trim() ? { upiVpa: upiVpa.trim() } : {})
+          };
 
       const res = await fetch(`${API_BASE}${endpoint}`, {
         method: 'POST',
@@ -2346,14 +2364,13 @@ function MerchantDashboardApp() {
                   <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#374151', marginBottom: '4px' }}>Your UPI ID (VPA)</label>
                   <input
                     type="text"
-                    required
                     disabled={authLoading}
                     value={upiVpa}
                     onChange={(e) => setUpiVpa(e.target.value)}
-                    placeholder="e.g. yourname@okhdfcbank"
+                    placeholder="e.g. yourname@okhdfcbank (optional for Sandbox)"
                     style={{ width: '100%', padding: '9px 12px', border: '1px solid #D1D5DB', borderRadius: '6px', fontSize: '14px', boxSizing: 'border-box', backgroundColor: authLoading ? '#F9FAFB' : '#FFFFFF' }}
                   />
-                  <span style={{ fontSize: '11px', color: '#6B7280' }}>All customer payments transfer directly to this UPI address.</span>
+                  <span style={{ fontSize: '11px', color: '#6B7280' }}>Optional during signup — you can start in Sandbox Mode immediately and configure UPI later for Live Mode.</span>
                 </div>
               </>
             )}
@@ -2437,6 +2454,70 @@ function MerchantDashboardApp() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div style={{ display: 'inline-flex', background: '#F3F4F6', padding: '3px', borderRadius: '8px', border: '1px solid #E5E7EB' }}>
+            <button
+              type="button"
+              onClick={() => {
+                if (activeEnv !== 'SANDBOX') {
+                  localStorage.setItem('nexvra_env', 'SANDBOX');
+                  activeEnvRef.current = 'SANDBOX';
+                  setActiveEnv('SANDBOX');
+                  setPayments([]);
+                  setPaymentLinks([]);
+                  setEvidenceList([]);
+                  setSelectedPayment(null);
+                  setAnalyticsSummary(null);
+                  setAnalyticsTimeseries(null);
+                  setWebhookEndpoints([]);
+                  setWebhookDeliveries([]);
+                  setReconCases([]);
+                }
+              }}
+              style={{
+                padding: '5px 10px',
+                borderRadius: '6px',
+                border: 'none',
+                fontSize: '12px',
+                fontWeight: 700,
+                cursor: 'pointer',
+                background: activeEnv === 'SANDBOX' ? '#FEF3C7' : 'transparent',
+                color: activeEnv === 'SANDBOX' ? '#92400E' : '#6B7280'
+              }}
+            >
+              Test Mode
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (activeEnv !== 'PRODUCTION') {
+                  localStorage.setItem('nexvra_env', 'PRODUCTION');
+                  activeEnvRef.current = 'PRODUCTION';
+                  setActiveEnv('PRODUCTION');
+                  setPayments([]);
+                  setPaymentLinks([]);
+                  setEvidenceList([]);
+                  setSelectedPayment(null);
+                  setAnalyticsSummary(null);
+                  setAnalyticsTimeseries(null);
+                  setWebhookEndpoints([]);
+                  setWebhookDeliveries([]);
+                  setReconCases([]);
+                }
+              }}
+              style={{
+                padding: '5px 10px',
+                borderRadius: '6px',
+                border: 'none',
+                fontSize: '12px',
+                fontWeight: 700,
+                cursor: 'pointer',
+                background: activeEnv === 'PRODUCTION' ? '#DBEAFE' : 'transparent',
+                color: activeEnv === 'PRODUCTION' ? '#1E40AF' : '#6B7280'
+              }}
+            >
+              Live Mode
+            </button>
+          </div>
           <span style={{ fontSize: '13px', color: '#4B5563' }}>{user?.email}</span>
           <button
             onClick={handleLogout}
@@ -2446,6 +2527,17 @@ function MerchantDashboardApp() {
           </button>
         </div>
       </header>
+
+      {activeEnv === 'SANDBOX' && (
+        <div style={{ marginBottom: '16px', padding: '10px 14px', background: '#FFFBEB', border: '1px solid #F59E0B', borderRadius: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13px', color: '#92400E' }}>
+          <span>
+            <strong>TEST MODE ACTIVE (SANDBOX):</strong> Payments, links, webhooks, and analytics are isolated from Live Mode. No real money, bank account, Gmail, or Android device is required.
+          </span>
+          <span style={{ fontSize: '11px', fontWeight: 700, background: '#FEF3C7', padding: '2px 8px', borderRadius: '9999px', border: '1px solid #F59E0B' }}>
+            SANDBOX
+          </span>
+        </div>
+      )}
 
       {/* Navigation Tabs */}
       <div style={{ display: 'flex', gap: '8px', borderBottom: '1px solid #E5E7EB', marginBottom: '20px' }}>
@@ -2655,6 +2747,45 @@ function MerchantDashboardApp() {
           <span style={{ fontSize: '11px', background: '#DEF7EC', color: '#03543F', padding: '1px 6px', borderRadius: '10px' }}>
             {devices.length}
           </span>
+        </button>
+        <button
+          onClick={() => {
+            setActiveTab('onboarding');
+            fetchOnboardingStatus();
+          }}
+          style={{
+            padding: '10px 16px',
+            fontSize: '14px',
+            fontWeight: 700,
+            background: 'none',
+            border: 'none',
+            cursor: 'pointer',
+            borderBottom: activeTab === 'onboarding' ? '3px solid #2563EB' : '3px solid transparent',
+            color: activeTab === 'onboarding' ? '#2563EB' : '#6B7280',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px'
+          }}
+        >
+          <span>🚀 Onboarding & Live</span>
+        </button>
+        <button
+          onClick={() => setActiveTab('legacy')}
+          style={{
+            padding: '10px 16px',
+            fontSize: '14px',
+            fontWeight: 700,
+            background: 'none',
+            border: 'none',
+            cursor: 'pointer',
+            borderBottom: activeTab === 'legacy' ? '3px solid #2563EB' : '3px solid transparent',
+            color: activeTab === 'legacy' ? '#2563EB' : '#6B7280',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px'
+          }}
+        >
+          <span>🗄️ Historical</span>
         </button>
       </div>
 
@@ -5677,6 +5808,11 @@ function MerchantDashboardApp() {
                     <option value="SANDBOX">Sandbox (rgs_test_...)</option>
                     <option value="PRODUCTION">Production (rgs_live_...)</option>
                   </select>
+                  {newKeyEnvironment === 'SANDBOX' && (
+                    <div style={{ marginTop: '6px', padding: '6px 8px', background: '#FFFBEB', border: '1px solid #F59E0B', borderRadius: '4px', fontSize: '11px', color: '#92400E' }}>
+                      Sandbox keys (rgs_test_*) operate strictly in isolated Test Mode with simulated payments and webhooks.
+                    </div>
+                  )}
                 </div>
 
                 <div>
@@ -6774,6 +6910,29 @@ function MerchantDashboardApp() {
             )}
           </div>
         </div>
+      )}
+
+      {activeTab === 'onboarding' && (
+        <OnboardingAndLiveActivationView
+          apiBase={API_BASE}
+          authFetch={authFetch}
+          onboardingStatus={onboardingStatus}
+          merchantEmail={user?.email || ''}
+          merchantProfile={profile}
+          onRefreshStatus={fetchOnboardingStatus}
+          onNavigateTab={(tab) => setActiveTab(tab)}
+          onSwitchToSandbox={() => {
+            localStorage.setItem('nexvra_env', 'SANDBOX');
+            activeEnvRef.current = 'SANDBOX';
+            setActiveEnv('SANDBOX');
+            setActiveTab('overview');
+          }}
+          onNotify={(type, message) => showFeedback(type, message)}
+        />
+      )}
+
+      {activeTab === 'legacy' && (
+        <HistoricalTransactionsView apiBase={API_BASE} authFetch={authFetch} />
       )}
 
       {/* Footer */}

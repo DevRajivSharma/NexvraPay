@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import crypto from 'crypto';
 import { config } from '../config/index.js';
 import { platformConfigService } from '../modules/admin/platform-config.service.js';
 
@@ -109,6 +110,70 @@ export function contactRateLimiter(req: Request, res: Response, next: NextFuncti
       }
     });
     return;
+  }
+
+  next();
+}
+
+const pairingIpStore = new Map<string, ClientHitRecord>();
+const pairingCodeStore = new Map<string, ClientHitRecord>();
+
+export function clearPairingRateLimitStores(): void {
+  pairingIpStore.clear();
+  pairingCodeStore.clear();
+}
+
+/**
+ * Dedicated rate limiter for Android device pairing (/devices/pair).
+ * Enforces both per-IP (10 attempts / 15 min) and per-pairing-code (5 attempts / 15 min) limits.
+ */
+export function pairingRateLimiter(req: Request, res: Response, next: NextFunction): void {
+  const ip = req.ip || req.socket.remoteAddress || 'unknown';
+  const now = Date.now();
+  const windowMs = 15 * 60 * 1000; // 15 minutes
+  const maxIpAttempts = 10;
+  const maxCodeAttempts = 5;
+
+  let ipRecord = pairingIpStore.get(ip);
+  if (!ipRecord || now > ipRecord.resetAt) {
+    ipRecord = { count: 1, resetAt: now + windowMs };
+    pairingIpStore.set(ip, ipRecord);
+  } else {
+    ipRecord.count += 1;
+    if (ipRecord.count > maxIpAttempts) {
+      res.status(429).json({
+        success: false,
+        error: {
+          code: 'PAIRING_RATE_LIMIT_EXCEEDED',
+          message: 'Too many device pairing attempts from this IP. Please try again later.'
+        },
+        meta: { timestamp: new Date().toISOString() }
+      });
+      return;
+    }
+  }
+
+  const rawCode = typeof req.body?.pairingCode === 'string' ? req.body.pairingCode.trim().toUpperCase() : '';
+  if (rawCode) {
+    const codeKey = crypto.createHash('sha256').update(rawCode).digest('hex');
+    let codeRecord = pairingCodeStore.get(codeKey);
+    if (!codeRecord || now > codeRecord.resetAt) {
+      codeRecord = { count: 1, resetAt: now + windowMs };
+      pairingCodeStore.set(codeKey, codeRecord);
+    } else {
+      codeRecord.count += 1;
+      if (codeRecord.count > maxCodeAttempts) {
+        res.status(429).json({
+          success: false,
+          error: {
+            code: 'PAIRING_CODE_RATE_LIMIT_EXCEEDED',
+            message: 'Too many attempts for this pairing code. Please generate a new pairing code.'
+          },
+          meta: { timestamp: new Date().toISOString() }
+        });
+        return;
+      }
+    }
   }
 
   next();

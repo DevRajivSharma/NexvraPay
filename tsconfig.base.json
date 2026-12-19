@@ -36,7 +36,8 @@
       "@nexvrapay/upi-adapter": ["packages/upi-adapter/src/index.ts"],
       "@nexvrapay/upi-adapter/*": ["packages/upi-adapter/src/*"],
       "@nexvrapay/sdk": ["packages/sdk/src/index.ts"],
-      "@nexvrapay/sdk/*": ["packages/sdk/src/*"]
+      "@nexvrapay/sdk/*": ["packages/sdk/src/*"],
+      "nexvrapay": ["packages/sdk/src/index.ts"]
     }
   }
 }

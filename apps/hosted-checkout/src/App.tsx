@@ -32,6 +32,38 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [secondsRemaining, setSecondsRemaining] = useState<number | null>(null);
   const [copied, setCopied] = useState<boolean>(false);
+  const [simulating, setSimulating] = useState<boolean>(false);
+  const [simFeedback, setSimFeedback] = useState<string | null>(null);
+
+  // Trigger Sandbox Checkout Simulation
+  const handleSandboxSimulate = async (
+    scenario: 'DUAL_SOURCE_SUCCESS' | 'EMAIL_ONLY' | 'ANDROID_ONLY' | 'CONFLICTING_EVIDENCE'
+  ) => {
+    if (!details?.isSandbox || !details?.simulationToken) return;
+    setSimulating(true);
+    setSimFeedback(null);
+    try {
+      const res = await fetch(`${API_BASE}/api/v1/checkout/${encodeURIComponent(details.checkoutReference)}/simulate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          scenario,
+          simulationToken: details.simulationToken
+        })
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setSimFeedback(json.error?.message || 'Simulation failed');
+      } else {
+        setSimFeedback(`Simulated ${scenario}: status is now ${json.data?.currentStatus}`);
+        await fetchCheckout(details.checkoutReference);
+      }
+    } catch {
+      setSimFeedback('Network error running sandbox simulation.');
+    } finally {
+      setSimulating(false);
+    }
+  };
 
   // Form inputs for payment link checkout
   const [customAmountRupees, setCustomAmountRupees] = useState<string>('');
@@ -355,6 +387,11 @@ export default function App() {
       {/* VIEW B: Active Checkout Session View (QR code, intent links, status banners) */}
       {details && !loading && (
         <div style={{ background: '#FFFFFF', borderRadius: '16px', border: '1px solid #E5E7EB', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)', overflow: 'hidden' }}>
+          {details.isSandbox && (
+            <div style={{ padding: '12px 20px', background: '#FEF3C7', borderBottom: '2px solid #F59E0B', color: '#92400E', fontSize: '13px', fontWeight: 700, textAlign: 'center' }}>
+              Nexvra Pay Test Mode — No real money will be transferred.
+            </div>
+          )}
           {/* Header */}
           <div style={{ padding: '24px 24px 16px 24px', borderBottom: '1px solid #F3F4F6', textAlign: 'center' }}>
             <span style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#6B7280', fontWeight: 600 }}>Payment Request</span>
@@ -426,7 +463,9 @@ export default function App() {
                     Expires in: <span style={{ fontWeight: 'bold', fontFamily: 'monospace' }}>{formatTimer(secondsRemaining)}</span>
                   </div>
                 )}
-                <p style={{ color: '#6B7280', fontSize: '12px', marginTop: '4px' }}>Scan with any UPI app to pay</p>
+                <p style={{ color: '#6B7280', fontSize: '12px', marginTop: '4px' }}>
+                  {details.isSandbox ? 'Non-payable simulation QR (Test Mode)' : 'Scan with any UPI app to pay'}
+                </p>
               </>
             ) : details.status === PaymentStatus.PARTIAL_SUCCESS ? (
               <div style={{ padding: '20px 10px', textAlign: 'center' }}>
@@ -455,8 +494,53 @@ export default function App() {
             )}
           </div>
 
-          {/* Mobile UPI Intent Buttons (Active only when PENDING) */}
-          {details.status === PaymentStatus.PENDING && !details.isExpired && (
+          {/* Sandbox Simulation Controls OR Production Mobile UPI Intent Buttons */}
+          {details.isSandbox && (details.status === PaymentStatus.PENDING || details.status === PaymentStatus.PARTIAL_SUCCESS) && !details.isExpired ? (
+            <div style={{ padding: '20px 24px', borderTop: '1px solid #FDE68A', background: '#FFFBEB' }}>
+              <p style={{ fontSize: '12px', fontWeight: 700, color: '#92400E', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '12px', textAlign: 'center' }}>
+                Simulate Payment Outcome (Test Mode)
+              </p>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                <button
+                  type="button"
+                  disabled={simulating}
+                  onClick={() => handleSandboxSimulate('DUAL_SOURCE_SUCCESS')}
+                  style={{ padding: '10px 12px', background: '#059669', color: '#FFF', border: 'none', borderRadius: '8px', fontSize: '12px', fontWeight: 600, cursor: simulating ? 'not-allowed' : 'pointer' }}
+                >
+                  Simulate Successful Payment
+                </button>
+                <button
+                  type="button"
+                  disabled={simulating}
+                  onClick={() => handleSandboxSimulate('EMAIL_ONLY')}
+                  style={{ padding: '10px 12px', background: '#D97706', color: '#FFF', border: 'none', borderRadius: '8px', fontSize: '12px', fontWeight: 600, cursor: simulating ? 'not-allowed' : 'pointer' }}
+                >
+                  Simulate Email Evidence Only
+                </button>
+                <button
+                  type="button"
+                  disabled={simulating}
+                  onClick={() => handleSandboxSimulate('ANDROID_ONLY')}
+                  style={{ padding: '10px 12px', background: '#2563EB', color: '#FFF', border: 'none', borderRadius: '8px', fontSize: '12px', fontWeight: 600, cursor: simulating ? 'not-allowed' : 'pointer' }}
+                >
+                  Simulate Android Evidence Only
+                </button>
+                <button
+                  type="button"
+                  disabled={simulating}
+                  onClick={() => handleSandboxSimulate('CONFLICTING_EVIDENCE')}
+                  style={{ padding: '10px 12px', background: '#DC2626', color: '#FFF', border: 'none', borderRadius: '8px', fontSize: '12px', fontWeight: 600, cursor: simulating ? 'not-allowed' : 'pointer' }}
+                >
+                  Simulate Conflicting Evidence
+                </button>
+              </div>
+              {simFeedback && (
+                <p style={{ marginTop: '10px', fontSize: '12px', color: '#78350F', textAlign: 'center', fontWeight: 500 }}>
+                  {simFeedback}
+                </p>
+              )}
+            </div>
+          ) : !details.isSandbox && details.status === PaymentStatus.PENDING && !details.isExpired ? (
             <div style={{ padding: '20px 24px', borderTop: '1px solid #F3F4F6' }}>
               <p style={{ fontSize: '12px', fontWeight: 600, color: '#4B5563', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '12px', textAlign: 'center' }}>
                 Or Pay Directly On Mobile
@@ -508,7 +592,7 @@ export default function App() {
                 </button>
               </div>
             </div>
-          )}
+          ) : null}
 
           {/* Footer disclosure */}
           <div style={{ padding: '16px 24px', background: '#F9FAFB', borderTop: '1px solid #E5E7EB' }}>

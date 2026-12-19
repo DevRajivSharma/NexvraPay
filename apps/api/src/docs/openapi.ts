@@ -32,6 +32,7 @@ export const openApiSpec = {
     { name: 'Developer Keys', description: 'API Key generation, rotation, and revocation' },
     { name: 'Payments', description: 'Creation, queries, and status transitions for UPI payment requests' },
     { name: 'Payment Links', description: 'Reusable and single-use payment links (fixed and open amount)' },
+    { name: 'Sandbox', description: 'Isolated SANDBOX evidence simulation (rgs_test_* credentials only)' },
     { name: 'Public Checkout', description: 'Customer checkout sessions and link payment initiation' },
     { name: 'Webhooks', description: 'HMAC-signed webhook endpoints, deliveries, and test dispatch' },
     { name: 'Reconciliation', description: 'Dispute management and exception resolution' },
@@ -112,13 +113,35 @@ export const openApiSpec = {
         type: 'object',
         required: ['amountPaise', 'orderId'],
         properties: {
-          amountPaise: { type: 'integer', minimum: 100, example: 50000, description: 'Amount in paise (50000 = ₹500.00)' },
-          orderId: { type: 'string', minLength: 1, maxLength: 100, example: 'INV-2026-001', description: 'Unique merchant order identifier' },
-          description: { type: 'string', maxLength: 255, example: 'Annual Web Hosting Subscription' },
-          bankAccountId: { type: 'string', example: '674b0c7410f9b329c011e4f2', description: 'Optional specific collection bank account ObjectId' },
-          expiresAt: { type: 'string', format: 'date-time', description: 'Custom expiration timestamp' },
-          metadata: { type: 'object', example: { customerId: 'cust_9872' } }
+          amountPaise: { type: 'integer', minimum: 1, example: 49900, description: 'Positive integer amount in paise (49900 = INR 499.00)' },
+          orderId: { type: 'string', minLength: 1, maxLength: 128, example: 'ORDER_1001', description: 'Unique merchant order identifier per environment' },
+          description: { type: 'string', maxLength: 256, example: 'Annual Web Hosting Subscription' },
+          bankAccountId: { type: 'string', example: '674b0c7410f9b329c011e4f2', description: 'Optional specific collection bank account ObjectId (Production only)' },
+          expiresInMinutes: { type: 'integer', minimum: 1, maximum: 60, default: 15, description: 'Expiry window in minutes (1–60)' },
+          idempotencyKey: { type: 'string', minLength: 1, maxLength: 128, example: 'order_1001_attempt_1', description: 'Optional idempotency key for safe retries (trimmed, non-empty)' },
+          customerEmail: { type: 'string', format: 'email' },
+          customerPhone: { type: 'string', example: '+919876543210' }
         }
+      },
+      EnvironmentType: {
+        type: 'string',
+        enum: ['SANDBOX', 'PRODUCTION']
+      },
+      SandboxScenario: {
+        type: 'string',
+        enum: [
+          'DUAL_SOURCE_SUCCESS',
+          'EMAIL_ONLY',
+          'ANDROID_ONLY',
+          'CONFLICTING_EVIDENCE',
+          'INCORRECT_AMOUNT',
+          'INCORRECT_UTR',
+          'DUPLICATE_EVIDENCE',
+          'DUPLICATE_UTR',
+          'DELAYED_EVIDENCE',
+          'EXPIRE_PAYMENT',
+          'LATE_EVIDENCE_AFTER_EXPIRY'
+        ]
       },
       PaymentResponse: {
         type: 'object',
@@ -326,7 +349,8 @@ export const openApiSpec = {
                 }
               }
             }
-          }
+          },
+          '403': { description: 'Missing `payments:read` scope or sandbox key temporarily disabled', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
         }
       }
     },
@@ -360,7 +384,65 @@ export const openApiSpec = {
               }
             }
           },
+          '403': { description: 'Missing `payments:read` scope or sandbox key temporarily disabled', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } },
           '404': { description: 'Payment not found', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
+        }
+      }
+    },
+    '/payments/{id}/cancel': {
+      post: {
+        tags: ['Payments'],
+        summary: 'Cancel a pending payment request',
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string' } }
+        ],
+        responses: {
+          '200': { description: 'Payment cancelled', content: { 'application/json': { schema: { $ref: '#/components/schemas/ApiResponse' } } } },
+          '403': { description: 'Missing `payments:write` scope or environment mismatch', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } },
+          '404': { description: 'Payment not found', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
+        }
+      }
+    },
+    '/sandbox/simulate': {
+      post: {
+        tags: ['Sandbox'],
+        summary: 'Simulate payment evidence & state transitions (SANDBOX only)',
+        description: 'Generates server-side synthetic evidence with SANDBOX_SIMULATION provenance and exercises the dual-source matching engine on a SANDBOX payment.',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['scenario'],
+                properties: {
+                  paymentId: { type: 'string' },
+                  checkoutReference: { type: 'string' },
+                  scenario: {
+                    type: 'string',
+                    enum: [
+                      'DUAL_SOURCE_SUCCESS',
+                      'EMAIL_ONLY',
+                      'ANDROID_ONLY',
+                      'CONFLICTING_EVIDENCE',
+                      'INCORRECT_AMOUNT',
+                      'INCORRECT_UTR',
+                      'DUPLICATE_EVIDENCE',
+                      'DUPLICATE_UTR',
+                      'DELAYED_EVIDENCE',
+                      'EXPIRE_PAYMENT',
+                      'LATE_EVIDENCE_AFTER_EXPIRY'
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          '200': { description: 'Simulation executed', content: { 'application/json': { schema: { $ref: '#/components/schemas/ApiResponse' } } } },
+          '403': { description: 'SANDBOX_ONLY_OPERATION or INSUFFICIENT_SCOPE', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } },
+          '404': { description: 'Sandbox payment not found', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
         }
       }
     },

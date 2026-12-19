@@ -1,0 +1,176 @@
+{
+  "info": {
+    "name": "NexvraPay Developer API (Sandbox Ready)",
+    "_postman_id": "nexvrapay-developer-api-v1",
+    "description": "Public developer-accessible endpoints for NexvraPay (non-custodial UPI QR payment initiation and dual-source evidence matching). Defaults to Sandbox credentials (rgs_test_*). Do not commit real API secrets.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "apikey",
+    "apikey": [
+      { "key": "key", "value": "X-API-Key", "type": "string" },
+      { "key": "value", "value": "{{apiKey}}", "type": "string" },
+      { "key": "in", "value": "header", "type": "string" }
+    ]
+  },
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/v1/health", "host": ["{{baseUrl}}"], "path": ["api", "v1", "health"] }
+          }
+        },
+        {
+          "name": "Download OpenAPI Spec",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/v1/openapi.json", "host": ["{{baseUrl}}"], "path": ["api", "v1", "openapi.json"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Payments",
+      "item": [
+        {
+          "name": "Create Payment",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "X-API-Key", "value": "{{apiKey}}" },
+              { "key": "X-API-Secret", "value": "{{apiSecret}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amountPaise\": 49900,\n  \"orderId\": \"ORDER_{{$timestamp}}\",\n  \"idempotencyKey\": \"{{idempotencyKey}}\",\n  \"description\": \"Sandbox Test Order\",\n  \"expiresInMinutes\": 15\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/v1/payments", "host": ["{{baseUrl}}"], "path": ["api", "v1", "payments"] }
+          }
+        },
+        {
+          "name": "List Payments",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "X-API-Key", "value": "{{apiKey}}" },
+              { "key": "X-API-Secret", "value": "{{apiSecret}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/payments?limit=20&skip=0",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "payments"],
+              "query": [
+                { "key": "limit", "value": "20" },
+                { "key": "skip", "value": "0" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Payment",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "X-API-Key", "value": "{{apiKey}}" },
+              { "key": "X-API-Secret", "value": "{{apiSecret}}" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/v1/payments/{{paymentId}}", "host": ["{{baseUrl}}"], "path": ["api", "v1", "payments", "{{paymentId}}"] }
+          }
+        },
+        {
+          "name": "Cancel Payment",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "X-API-Key", "value": "{{apiKey}}" },
+              { "key": "X-API-Secret", "value": "{{apiSecret}}" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/v1/payments/{{paymentId}}/cancel", "host": ["{{baseUrl}}"], "path": ["api", "v1", "payments", "{{paymentId}}", "cancel"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Payment Links",
+      "item": [
+        {
+          "name": "Create Payment Link",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "X-API-Key", "value": "{{apiKey}}" },
+              { "key": "X-API-Secret", "value": "{{apiSecret}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Demo Invoice Link\",\n  \"amountPaise\": 10000,\n  \"description\": \"Sandbox reusable payment link\",\n  \"isReusable\": true\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/v1/payment-links", "host": ["{{baseUrl}}"], "path": ["api", "v1", "payment-links"] }
+          }
+        },
+        {
+          "name": "List Payment Links",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "X-API-Key", "value": "{{apiKey}}" },
+              { "key": "X-API-Secret", "value": "{{apiSecret}}" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/v1/payment-links", "host": ["{{baseUrl}}"], "path": ["api", "v1", "payment-links"] }
+          }
+        },
+        {
+          "name": "Get Payment Link",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "X-API-Key", "value": "{{apiKey}}" },
+              { "key": "X-API-Secret", "value": "{{apiSecret}}" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/v1/payment-links/{{paymentLinkId}}", "host": ["{{baseUrl}}"], "path": ["api", "v1", "payment-links", "{{paymentLinkId}}"] }
+          }
+        },
+        {
+          "name": "Revoke Payment Link",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "X-API-Key", "value": "{{apiKey}}" },
+              { "key": "X-API-Secret", "value": "{{apiSecret}}" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/v1/payment-links/{{paymentLinkId}}/revoke", "host": ["{{baseUrl}}"], "path": ["api", "v1", "payment-links", "{{paymentLinkId}}", "revoke"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sandbox Simulation",
+      "item": [
+        {
+          "name": "Simulate Evidence Scenario",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "X-API-Key", "value": "{{apiKey}}" },
+              { "key": "X-API-Secret", "value": "{{apiSecret}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paymentId\": \"{{paymentId}}\",\n  \"scenario\": \"DUAL_SOURCE_SUCCESS\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/v1/sandbox/simulate", "host": ["{{baseUrl}}"], "path": ["api", "v1", "sandbox", "simulate"] }
+          }
+        }
+      ]
+    }
+  ]
+}

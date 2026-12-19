@@ -5,7 +5,8 @@ import {
   EvidenceStatus,
   EvidenceChannel,
   TransactionType,
-  WebhookEventType
+  WebhookEventType,
+  EnvironmentType
 } from '@nexvrapay/shared-types';
 import {
   PaymentRequestModel,
@@ -29,10 +30,10 @@ export interface MatchResult {
 
 export interface IMatchingRepository {
   findEvidenceById(merchantId: string, evidenceId: string): Promise<any>;
-  findAssocsByUtr(merchantId: string, utr: string): Promise<any[]>;
+  findAssocsByUtr(merchantId: string, utr: string, environment?: EnvironmentType): Promise<any[]>;
   findAssocsByEvidenceId(merchantId: string, evidenceId: string): Promise<any>;
   findAssocsByPaymentId(merchantId: string, paymentRequestId: string): Promise<any[]>;
-  findCandidatePayments(merchantId: string, amountPaise: number, statuses: PaymentStatus[]): Promise<any[]>;
+  findCandidatePayments(merchantId: string, amountPaise: number, statuses: PaymentStatus[], environment?: EnvironmentType): Promise<any[]>;
   findPaymentById(merchantId: string, paymentId: string): Promise<any>;
   savePayment(payment: any): Promise<any>;
   saveEvidence(evidence: any): Promise<any>;
@@ -48,8 +49,8 @@ export class MongoMatchingRepository implements IMatchingRepository {
     return PaymentEvidenceModel.findOne({ _id: evidenceId, merchantId });
   }
 
-  async findAssocsByUtr(merchantId: string, utr: string): Promise<any[]> {
-    return PaymentEvidenceAssociationModel.find({ merchantId, matchedUtr: utr });
+  async findAssocsByUtr(merchantId: string, utr: string, environment: EnvironmentType = 'PRODUCTION'): Promise<any[]> {
+    return PaymentEvidenceAssociationModel.find({ merchantId, environment, matchedUtr: utr });
   }
 
   async findAssocsByEvidenceId(merchantId: string, evidenceId: string): Promise<any> {
@@ -60,9 +61,15 @@ export class MongoMatchingRepository implements IMatchingRepository {
     return PaymentEvidenceAssociationModel.find({ merchantId, paymentRequestId });
   }
 
-  async findCandidatePayments(merchantId: string, amountPaise: number, statuses: PaymentStatus[]): Promise<any[]> {
+  async findCandidatePayments(
+    merchantId: string,
+    amountPaise: number,
+    statuses: PaymentStatus[],
+    environment: EnvironmentType = 'PRODUCTION'
+  ): Promise<any[]> {
     return PaymentRequestModel.find({
       merchantId,
+      environment,
       amountPaise,
       status: { $in: statuses }
     }).sort({ createdAt: 1 });
@@ -128,8 +135,10 @@ export class InMemoryMatchingRepository implements IMatchingRepository {
     return null;
   }
 
-  async findAssocsByUtr(merchantId: string, utr: string): Promise<any[]> {
-    return this.associations.filter((a) => a.merchantId === merchantId && a.matchedUtr === utr);
+  async findAssocsByUtr(merchantId: string, utr: string, environment: EnvironmentType = 'PRODUCTION'): Promise<any[]> {
+    return this.associations.filter(
+      (a) => a.merchantId === merchantId && (a.environment || 'PRODUCTION') === environment && a.matchedUtr === utr
+    );
   }
 
   async findAssocsByEvidenceId(merchantId: string, evidenceId: string): Promise<any> {
@@ -146,10 +155,20 @@ export class InMemoryMatchingRepository implements IMatchingRepository {
     );
   }
 
-  async findCandidatePayments(merchantId: string, amountPaise: number, statuses: PaymentStatus[]): Promise<any[]> {
+  async findCandidatePayments(
+    merchantId: string,
+    amountPaise: number,
+    statuses: PaymentStatus[],
+    environment: EnvironmentType = 'PRODUCTION'
+  ): Promise<any[]> {
     const list: any[] = [];
     for (const p of this.payments.values()) {
-      if (p.merchantId === merchantId && p.amountPaise === amountPaise && statuses.includes(p.status)) {
+      if (
+        p.merchantId === merchantId &&
+        (p.environment || 'PRODUCTION') === environment &&
+        p.amountPaise === amountPaise &&
+        statuses.includes(p.status)
+      ) {
         list.push(p);
       }
     }
@@ -264,6 +283,52 @@ export class EvidenceMatchingService {
       return { matched: false, reason: `Evidence status is ${evidence.status}, not UNMATCHED` };
     }
 
+    // Environment & Provenance Enforcement:
+    // - Production evidence must come from OAUTH_GMAIL_SYNC, OAUTH_OUTLOOK_SYNC, or ANDROID_COMPANION_DEVICE.
+    // - Sandbox evidence must come from SANDBOX_SIMULATION.
+    // - Legacy MongoDB records missing environment or provenance are blocked from auto-matching.
+    if (this.repo instanceof MongoMatchingRepository && (!evidence.environment || (evidence.environment !== 'SANDBOX' && evidence.environment !== 'PRODUCTION'))) {
+      evidence.status = EvidenceStatus.REVIEW_REQUIRED;
+      evidence.rejectionReason = 'AMBIGUOUS_OR_SYNTHETIC_PROVENANCE';
+      await this.repo.saveEvidence(evidence);
+      return {
+        matched: false,
+        reason: 'Evidence lacks verified environment classification and requires manual review.'
+      };
+    }
+
+    const evEnv: EnvironmentType = evidence.environment === 'SANDBOX' ? 'SANDBOX' : 'PRODUCTION';
+    const trustedProductionProvenances = new Set([
+      'OAUTH_GMAIL_SYNC',
+      'OAUTH_OUTLOOK_SYNC',
+      'ANDROID_COMPANION_DEVICE'
+    ]);
+
+    if (evEnv === 'SANDBOX') {
+      if (evidence.provenance !== 'SANDBOX_SIMULATION') {
+        evidence.status = EvidenceStatus.REVIEW_REQUIRED;
+        evidence.rejectionReason = 'INVALID_SANDBOX_PROVENANCE';
+        await this.repo.saveEvidence(evidence);
+        return {
+          matched: false,
+          reason: 'Sandbox matching only accepts evidence generated by the sandbox simulation service.'
+        };
+      }
+    } else {
+      if (
+        (evidence.provenance && !trustedProductionProvenances.has(evidence.provenance)) ||
+        (this.repo instanceof MongoMatchingRepository && !evidence.provenance)
+      ) {
+        evidence.status = EvidenceStatus.REVIEW_REQUIRED;
+        evidence.rejectionReason = 'AMBIGUOUS_OR_SYNTHETIC_PROVENANCE';
+        await this.repo.saveEvidence(evidence);
+        return {
+          matched: false,
+          reason: 'Evidence provenance is synthetic or unverified and requires manual review.'
+        };
+      }
+    }
+
     // Verify evidence is CREDIT
     if (evidence.transactionType === TransactionType.DEBIT) {
       evidence.status = EvidenceStatus.REJECTED;
@@ -291,8 +356,8 @@ export class EvidenceMatchingService {
       return { matched: false, reason: 'Evidence record is already associated with a payment request' };
     }
 
-    // 1. Cross-channel UTR uniqueness & conflict detection
-    const existingAssocsWithSameUtr = await this.repo.findAssocsByUtr(merchantId, evidence.utr);
+    // 1. Cross-channel UTR uniqueness & conflict detection (strictly within environment)
+    const existingAssocsWithSameUtr = await this.repo.findAssocsByUtr(merchantId, evidence.utr, evEnv);
 
     let boundPaymentId: string | null = null;
 
@@ -350,6 +415,10 @@ export class EvidenceMatchingService {
         return { matched: false, reason: 'Bound payment request not found' };
       }
 
+      if ((targetPayment.environment || 'PRODUCTION') !== evEnv) {
+        return { matched: false, reason: 'Cross-environment evidence matching is forbidden' };
+      }
+
       if (targetPayment.status === PaymentStatus.CANCELLED) {
         evidence.status = EvidenceStatus.REVIEW_REQUIRED;
         evidence.rejectionReason = 'EVIDENCE_FOR_CANCELLED_PAYMENT';
@@ -398,11 +467,12 @@ export class EvidenceMatchingService {
         };
       }
     } else {
-      // Find open candidate payments matching EXACT amountPaise
+      // Find open candidate payments matching EXACT amountPaise within the same environment
       const candidatePayments = await this.repo.findCandidatePayments(
         merchantId,
         evidence.amountPaise,
-        [PaymentStatus.PENDING, PaymentStatus.PARTIAL_SUCCESS, PaymentStatus.EXPIRED]
+        [PaymentStatus.PENDING, PaymentStatus.PARTIAL_SUCCESS, PaymentStatus.EXPIRED],
+        evEnv
       );
 
       if (!candidatePayments || candidatePayments.length === 0) {
@@ -411,6 +481,9 @@ export class EvidenceMatchingService {
 
       for (const payment of candidatePayments) {
         if (payment.status === PaymentStatus.CANCELLED) {
+          continue;
+        }
+        if ((payment.environment || 'PRODUCTION') !== evEnv) {
           continue;
         }
 
@@ -609,6 +682,7 @@ export class EvidenceMatchingService {
     // 6. Record Association
     await this.repo.createAssociation({
       merchantId,
+      environment: evEnv,
       paymentRequestId: targetPaymentIdStr,
       evidenceId: evidenceIdFinalStr,
       channel: evidence.channel,
@@ -632,10 +706,12 @@ export class EvidenceMatchingService {
         : 'payment.updated';
 
     await this.repo.createOutboxEvent({
+      environment: evEnv,
       aggregateType: 'PAYMENT_REQUEST',
       aggregateId: targetPaymentIdStr,
       eventType: outboxEventType,
       payload: {
+        environment: evEnv,
         paymentRequestId: targetPaymentIdStr,
         merchantId: merchantId.toString(),
         orderId: targetPayment.orderId,
@@ -653,6 +729,7 @@ export class EvidenceMatchingService {
     // 8. Dispatch Webhook Event
     try {
       await defaultWebhookService.dispatchEvent(merchantId, outboxEventType, {
+        environment: evEnv,
         paymentRequestId: targetPaymentIdStr,
         orderId: targetPayment.orderId,
         amountPaise: targetPayment.amountPaise,
@@ -660,7 +737,7 @@ export class EvidenceMatchingService {
         reviewReason: targetPayment.reviewReason,
         evidenceChannel: evidence.channel,
         utr: evidence.utr
-      });
+      }, evEnv);
     } catch {
       // Non-blocking in test/mock environments
     }

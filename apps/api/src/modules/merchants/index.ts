@@ -1,7 +1,7 @@
 import { Router, Response } from 'express';
 import mongoose from 'mongoose';
 import { MerchantModel, MerchantBankAccountModel, findMerchantByIdDefensive, flexibleIdQuery } from '../../database/models.js';
-import { requireAuth, AuthenticatedRequest } from '../../middleware/auth.js';
+import { requireAuth, requireMerchantSession, AuthenticatedRequest } from '../../middleware/auth.js';
 import {
   UpdateMerchantProfileSchema,
   UpiConfigSchema,
@@ -127,7 +127,23 @@ export class MerchantService {
 
   async updateProfile(merchantId: string, input: any) {
     const validated = UpdateMerchantProfileSchema.parse(input);
-    const updated = await this.repo.updateProfile(merchantId, validated);
+    const updateDoc: Record<string, any> = {};
+    if (validated.name !== undefined) updateDoc.name = validated.name;
+    const profileFields = [
+      'contactName',
+      'contactPhone',
+      'businessCategory',
+      'websiteUrl',
+      'description',
+      'supportEmail',
+      'supportPhone'
+    ] as const;
+    for (const field of profileFields) {
+      if ((validated as any)[field] !== undefined) {
+        updateDoc[`businessProfile.${field}`] = (validated as any)[field];
+      }
+    }
+    const updated = await this.repo.updateProfile(merchantId, updateDoc);
     if (!updated) {
       const err: any = new Error('Merchant profile not found');
       err.code = 'NOT_FOUND';
@@ -215,8 +231,8 @@ export const merchantService = new MerchantService(merchantRepo);
 
 const router = Router();
 
-// Enforce authentication on all merchant routes
-router.use(requireAuth);
+// Enforce authenticated merchant JWT session on all merchant account management routes
+router.use(requireAuth, requireMerchantSession);
 
 router.get('/profile', async (req: AuthenticatedRequest, res: Response, next) => {
   try {

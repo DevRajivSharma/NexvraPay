@@ -1,12 +1,12 @@
 import { Router, Response } from 'express';
-import { requireAuth, AuthenticatedRequest } from '../../middleware/auth.js';
+import { requireAuth, requireMerchantSession, AuthenticatedRequest } from '../../middleware/auth.js';
 import { defaultReconciliationService } from './reconciliation.service.js';
 import { ReconciliationCaseStatus, ReconciliationCaseType } from '@nexvrapay/shared-types';
 
 export * from './reconciliation.service.js';
 
 const router = Router();
-router.use(requireAuth);
+router.use(requireAuth, requireMerchantSession);
 
 /**
  * GET /cases - List open and historical reconciliation cases for the merchant
@@ -24,7 +24,8 @@ router.get('/cases', async (req: AuthenticatedRequest, res: Response) => {
       dateFrom: typeof dateFrom === 'string' ? dateFrom.trim() : undefined,
       dateTo: typeof dateTo === 'string' ? dateTo.trim() : undefined,
       limit: typeof limit === 'string' ? parseInt(limit, 10) : 50,
-      skip: typeof skip === 'string' ? parseInt(skip, 10) : 0
+      skip: typeof skip === 'string' ? parseInt(skip, 10) : 0,
+      environment: req.environment || 'PRODUCTION'
     });
 
     res.json({

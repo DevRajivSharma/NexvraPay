@@ -24,17 +24,21 @@
     "build": "npm run build --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "tsx --test packages/*/src/**/*.test.ts apps/api/src/**/*.test.ts",
-    "lint": "eslint . --ext .ts,.tsx",
+    "lint": "eslint .",
     "format": "prettier --write \"**/*.{ts,tsx,json,md}\"",
     "format:check": "prettier --check \"**/*.{ts,tsx,json,md}\""
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@types/pngjs": "^6.0.5",
     "@types/qrcode": "^1.5.6",
+    "eslint": "^9.39.5",
+    "globals": "^15.15.0",
     "jsqr": "^1.4.0",
     "prettier": "^3.3.3",
     "tsx": "^4.19.2",
-    "typescript": "^5.6.3"
+    "typescript": "^5.6.3",
+    "typescript-eslint": "^8.76.0"
   },
   "engines": {
     "node": ">=20.0.0",

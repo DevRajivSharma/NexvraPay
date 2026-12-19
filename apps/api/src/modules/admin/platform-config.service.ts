@@ -9,6 +9,8 @@ export interface RuntimePlatformSettings {
   webhookBackoffFactor: number;
   evidenceRetentionDays: number;
   rateLimitPerMinute: number;
+  livePaymentsEnabled: boolean;
+  requireAdminApprovalForLive: boolean;
 }
 
 export class PlatformConfigService {
@@ -19,7 +21,9 @@ export class PlatformConfigService {
     webhookMaxRetries: 5,
     webhookBackoffFactor: 4,
     evidenceRetentionDays: 90,
-    rateLimitPerMinute: 120
+    rateLimitPerMinute: 120,
+    livePaymentsEnabled: true,
+    requireAdminApprovalForLive: true
   };
 
   private isInitialized = false;
@@ -39,7 +43,9 @@ export class PlatformConfigService {
             webhookMaxRetries: doc.webhookMaxRetries ?? 5,
             webhookBackoffFactor: doc.webhookBackoffFactor ?? 4,
             evidenceRetentionDays: doc.evidenceRetentionDays ?? 90,
-            rateLimitPerMinute: doc.rateLimitPerMinute ?? 120
+            rateLimitPerMinute: doc.rateLimitPerMinute ?? 120,
+            livePaymentsEnabled: doc.livePaymentsEnabled ?? true,
+            requireAdminApprovalForLive: doc.requireAdminApprovalForLive ?? true
           };
         }
         this.isInitialized = true;

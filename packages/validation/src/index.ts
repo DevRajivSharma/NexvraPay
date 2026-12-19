@@ -150,7 +150,7 @@ export const CreatePaymentRequestSchema = z.object({
   description: z.string().max(256).optional(),
   bankAccountId: z.string().optional(),
   expiresInMinutes: z.number().int().min(1).max(60).default(15).optional(),
-  idempotencyKey: z.string().max(128).optional(),
+  idempotencyKey: z.string().trim().min(1, 'Idempotency key cannot be empty').max(128).optional(),
   customerEmail: z.string().email().optional(),
   customerPhone: z.string().regex(/^\+?[1-9]\d{7,14}$/, 'Invalid phone number format').optional()
 });
@@ -273,10 +273,17 @@ export const UpiConfigSchema = z.object({
 });
 
 /**
- * Merchant Profile Update Schema
+ * Merchant Profile Update Schema (Self-declared business info — no KYC documents)
  */
 export const UpdateMerchantProfileSchema = z.object({
-  name: z.string().min(2, 'Merchant name must be at least 2 characters').max(100).optional()
+  name: z.string().trim().min(2, 'Merchant name must be at least 2 characters').max(100).optional(),
+  contactName: z.string().trim().min(2).max(100).optional(),
+  contactPhone: z.string().trim().regex(/^\+?[1-9]\d{7,14}$/, 'Invalid phone number format').optional(),
+  businessCategory: z.string().trim().min(2).max(80).optional(),
+  websiteUrl: z.string().trim().url('Invalid website URL').max(255).optional().or(z.literal('')),
+  description: z.string().trim().max(500).optional(),
+  supportEmail: z.string().trim().email('Invalid support email').max(150).optional().or(z.literal('')),
+  supportPhone: z.string().trim().regex(/^\+?[1-9]\d{7,14}$/, 'Invalid support phone format').optional().or(z.literal(''))
 });
 
 /**
@@ -285,8 +292,26 @@ export const UpdateMerchantProfileSchema = z.object({
 export const RegisterInputSchema = z.object({
   email: z.string().email('Invalid email address'),
   password: z.string().min(8, 'Password must be at least 8 characters'),
-  merchantName: z.string().min(2, 'Merchant name must be at least 2 characters'),
-  upiVpa: z.string().regex(UPI_VPA_REGEX, 'Invalid merchant UPI VPA')
+  merchantName: z.string().min(2, 'Merchant name must be at least 2 characters').max(100),
+  upiVpa: z
+    .string()
+    .trim()
+    .regex(UPI_VPA_REGEX, 'Invalid merchant UPI VPA')
+    .refine(isValidUpiVpa, { message: 'UPI VPA cannot be an email or bank sender domain' })
+    .optional()
+});
+
+export const VerifyEmailSchema = z.object({
+  token: z.string().trim().min(16, 'Invalid verification token').max(256)
+});
+
+export const ForgotPasswordSchema = z.object({
+  email: z.string().trim().email('Invalid email address')
+});
+
+export const ResetPasswordSchema = z.object({
+  token: z.string().trim().min(16, 'Invalid reset token').max(256),
+  newPassword: z.string().min(8, 'Password must be at least 8 characters').max(128)
 });
 
 export const LoginInputSchema = z.object({
@@ -473,7 +498,7 @@ export const CreatePaymentLinkSchema = z.object({
   bankAccountId: z.string().optional().nullable(),
   isReusable: z.boolean().default(true).optional(),
   expiresAt: z.string().datetime({ offset: true }).or(z.string().datetime()).optional().nullable(),
-  metadata: z.record(z.any()).optional()
+  metadata: z.record(z.string(), z.unknown()).optional()
 });
 
 export const InitiateLinkPaymentSchema = z.object({
@@ -653,7 +678,23 @@ export const UpdatePlatformConfigSchema = z.object({
   webhookMaxRetries: z.number().int().min(1).max(10).optional(),
   webhookBackoffFactor: z.number().int().min(1).max(10).optional(),
   evidenceRetentionDays: z.number().int().min(30).max(365).optional(),
-  rateLimitPerMinute: z.number().int().min(10).max(1000).optional()
+  rateLimitPerMinute: z.number().int().min(10).max(1000).optional(),
+  livePaymentsEnabled: z.boolean().optional(),
+  requireAdminApprovalForLive: z.boolean().optional()
+});
+
+export const StartLiveVerificationSchema = z.object({
+  amountPaise: z.number().int().min(100, 'Minimum verification amount is 100 paise (INR 1.00)').max(50000, 'Maximum verification amount is 50000 paise (INR 500.00)').default(100),
+  bankAccountId: z.string().optional()
+});
+
+export const RequestLiveActivationSchema = z.object({
+  notes: z.string().trim().max(500).optional()
+});
+
+export const AdminLiveActivationDecisionSchema = z.object({
+  decision: z.enum(['APPROVE', 'REJECT', 'SUSPEND_LIVE', 'RESTORE_LIVE']),
+  reason: z.string().trim().min(3, 'Reason must be at least 3 characters').max(500).optional()
 });
 
 export const AdminResolveReconciliationSchema = z.object({
@@ -697,4 +738,37 @@ export const ContactSubmissionSchema = z.object({
 export const UpdateOnboardingStepSchema = z.object({
   currentStep: z.enum(['business', 'upi', 'email', 'android', 'templates', 'review', 'completed']),
   markStepCompleted: z.enum(['business', 'upi', 'email', 'android', 'templates', 'review']).optional()
+});
+
+/**
+ * Phase 2: Environment Isolation & Sandbox Simulation Schemas
+ */
+export const AppEnvironmentSchema = z.enum(['SANDBOX', 'PRODUCTION']);
+
+export const SandboxSimulationScenarioSchema = z.enum([
+  'DUAL_SOURCE_SUCCESS',
+  'EMAIL_ONLY',
+  'ANDROID_ONLY',
+  'CONFLICTING_EVIDENCE',
+  'INCORRECT_AMOUNT',
+  'INCORRECT_UTR',
+  'DUPLICATE_EVIDENCE',
+  'DUPLICATE_UTR',
+  'DELAYED_EVIDENCE',
+  'EXPIRE_PAYMENT',
+  'LATE_EVIDENCE_AFTER_EXPIRY'
+]);
+
+export const SandboxSimulatePaymentSchema = z.object({
+  paymentId: z.string().trim().min(1).optional(),
+  checkoutReference: z.string().trim().min(1).optional(),
+  scenario: SandboxSimulationScenarioSchema,
+  customAmountPaise: z.number().int().positive().optional(),
+  customUtr: z.string().trim().min(8).max(32).optional(),
+  secondaryPaymentId: z.string().trim().min(1).optional()
+});
+
+export const PublicSandboxSimulateSchema = z.object({
+  scenario: z.enum(['DUAL_SOURCE_SUCCESS', 'EMAIL_ONLY', 'ANDROID_ONLY', 'CONFLICTING_EVIDENCE']),
+  simulationToken: z.string().trim().min(16)
 });

@@ -1,7 +1,8 @@
 import crypto from 'crypto';
-import { ApiCredentialModel, AuditLogModel } from '../../database/models.js';
+import { ApiCredentialModel, AuditLogModel, findMerchantByIdDefensive } from '../../database/models.js';
 import { CreateApiKeySchema } from '@nexvrapay/validation';
 import { ApiKeyDto, CreateApiKeyResponse, RotateApiKeyResponse } from '@nexvrapay/api-contracts';
+import { merchantOnboardingService } from '../merchants/merchant-onboarding.service.js';
 
 export class ApiKeyService {
   /**
@@ -11,6 +12,16 @@ export class ApiKeyService {
   public async createApiKey(merchantId: string, input: any, userId?: string): Promise<CreateApiKeyResponse> {
     const validated = CreateApiKeySchema.parse(input);
     const env = validated.environment || 'PRODUCTION';
+    const merchant = (await findMerchantByIdDefensive(merchantId)) as any;
+    if (!merchant || merchant.status === 'SUSPENDED') {
+      const err: any = new Error('Merchant account is suspended or unavailable');
+      err.code = 'MERCHANT_SUSPENDED';
+      err.statusCode = 403;
+      throw err;
+    }
+    if (env === 'PRODUCTION') {
+      await merchantOnboardingService.assertLiveAccessAllowed(merchantId);
+    }
     const envTag = env === 'SANDBOX' ? 'test' : 'live';
 
     // 1. Generate public Key ID (e.g. rgs_live_abc123456789)

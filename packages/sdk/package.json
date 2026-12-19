@@ -1,16 +1,57 @@
 {
-  "name": "@nexvrapay/sdk",
-  "version": "0.1.0",
-  "description": "Typed Node.js client SDK for NexvraPay UPI payment collection and evidence matching",
+  "name": "nexvrapay",
+  "version": "0.1.0-beta.1",
+  "description": "Official Nexvra Pay Node.js SDK for UPI payment collection, hosted checkout, payment links, sandbox testing and signed webhook integration.",
+  "keywords": [
+    "nexvrapay",
+    "upi",
+    "payments",
+    "payment-sdk",
+    "nodejs",
+    "typescript",
+    "checkout",
+    "webhooks",
+    "fintech",
+    "india"
+  ],
+  "homepage": "https://nexvrapay.online",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DevRajivSharma/NexvraPay.git",
+    "directory": "packages/sdk"
+  },
+  "bugs": {
+    "url": "https://github.com/DevRajivSharma/NexvraPay/issues"
+  },
+  "license": "MIT",
+  "author": "NexvraPay Team",
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "type": "module",
-  "main": "src/index.ts",
-  "types": "src/index.ts",
-  "private": true,
-  "dependencies": {
-    "@nexvrapay/api-contracts": "*",
-    "@nexvrapay/shared-types": "*"
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
-  }
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test src/**/*.test.ts"
+  },
+  "dependencies": {}
 }

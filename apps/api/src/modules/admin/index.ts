@@ -28,8 +28,10 @@ import {
   SuspendMerchantSchema,
   ReactivateMerchantSchema,
   UpdatePlatformConfigSchema,
-  AdminResolveReconciliationSchema
+  AdminResolveReconciliationSchema,
+  AdminLiveActivationDecisionSchema
 } from '@nexvrapay/validation';
+import { merchantOnboardingService } from '../merchants/merchant-onboarding.service.js';
 import { ApiResponse, PlatformOverviewMetricsDto } from '@nexvrapay/api-contracts';
 import { PaymentStatus } from '@nexvrapay/shared-types';
 
@@ -1209,6 +1211,144 @@ router.get('/audit-logs', requireAuth as any, requireAdmin as any, async (req: A
     res.json({
       success: true,
       data: result,
+      meta: { timestamp: new Date().toISOString() }
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ============================================================================
+// 9. MERCHANT ONBOARDING & LIVE ACTIVATION REVIEW
+// ============================================================================
+
+router.get('/onboarding-requests', requireAuth as any, requireAdmin as any, async (_req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+  try {
+    const merchants = (await MerchantModel.find({}).sort({ createdAt: -1 }).limit(100).lean()) as any[];
+    const summaries = await Promise.all(
+      merchants.map(async (m) => {
+        const merchantId = (m._id || m.id).toString();
+        const onboarding = await merchantOnboardingService.getOnboardingStatus(merchantId);
+        return {
+          merchantId,
+          name: m.name,
+          email: m.email,
+          accountStatus: m.status,
+          createdAt: m.createdAt,
+          emailVerified: onboarding.emailVerified,
+          readinessStatus: onboarding.readinessStatus,
+          liveActivationStatus: onboarding.liveActivationStatus,
+          liveActivationEligible: onboarding.liveActivationEligible,
+          missingCapabilities: onboarding.missingCapabilities,
+          integrationHealth: onboarding.integrationHealth,
+          liveWorkflowVerifiedAt: onboarding.liveWorkflowVerifiedAt,
+          liveActivationRequestedAt: onboarding.liveActivationRequestedAt,
+          liveActivationReviewedAt: onboarding.liveActivationReviewedAt,
+          liveActivationRejectionReason: onboarding.liveActivationRejectionReason
+        };
+      })
+    );
+
+    res.json({
+      success: true,
+      data: { items: summaries, total: summaries.length },
+      meta: { timestamp: new Date().toISOString() }
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/merchants/:id/live-activation', requireAuth as any, requireAdmin as any, async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+  try {
+    const merchantId = req.params.id!;
+    const validated = AdminLiveActivationDecisionSchema.parse(req.body);
+    const merchant = await findMerchantByIdDefensive(merchantId);
+    if (!merchant) {
+      res.status(404).json({
+        success: false,
+        error: { code: 'MERCHANT_NOT_FOUND', message: 'Merchant not found' },
+        meta: { timestamp: new Date().toISOString() }
+      });
+      return;
+    }
+
+    const currentStatus = await merchantOnboardingService.getOnboardingStatus(merchantId);
+    let targetStatus: string;
+    let auditAction: string;
+
+    if (validated.decision === 'APPROVE') {
+      if (!currentStatus.liveActivationEligible) {
+        res.status(400).json({
+          success: false,
+          error: {
+            code: 'LIVE_ACTIVATION_PREREQUISITES_INCOMPLETE',
+            message: `Cannot approve Live Mode: ${currentStatus.recommendedNextAction}`,
+            details: { missingCapabilities: currentStatus.missingCapabilities }
+          },
+          meta: { timestamp: new Date().toISOString() }
+        });
+        return;
+      }
+      targetStatus = 'ACTIVE';
+      auditAction = 'ADMIN_LIVE_ACTIVATION_APPROVED';
+    } else if (validated.decision === 'REJECT') {
+      targetStatus = 'ACTION_REQUIRED';
+      auditAction = 'ADMIN_LIVE_ACTIVATION_REJECTED';
+    } else if (validated.decision === 'SUSPEND_LIVE') {
+      targetStatus = 'SUSPENDED';
+      auditAction = 'ADMIN_LIVE_ACCESS_SUSPENDED';
+    } else {
+      if (!currentStatus.liveActivationEligible) {
+        res.status(400).json({
+          success: false,
+          error: {
+            code: 'LIVE_ACTIVATION_PREREQUISITES_INCOMPLETE',
+            message: `Cannot restore Live Mode while requirements are missing: ${currentStatus.missingCapabilities.join(', ')}`
+          },
+          meta: { timestamp: new Date().toISOString() }
+        });
+        return;
+      }
+      targetStatus = 'ACTIVE';
+      auditAction = 'ADMIN_LIVE_ACCESS_RESTORED';
+    }
+
+    await MerchantModel.updateOne(flexibleIdQuery(merchantId), {
+      $set: {
+        'liveActivation.status': targetStatus,
+        'liveActivation.reviewedAt': new Date(),
+        'liveActivation.reviewedBy': req.user?.userId || 'SYSTEM_ADMIN',
+        'liveActivation.rejectionReason':
+          validated.decision === 'REJECT' || validated.decision === 'SUSPEND_LIVE'
+            ? validated.reason || 'Action required by administrator'
+            : null,
+        ...(targetStatus === 'ACTIVE'
+          ? { 'onboarding.completed': true, 'onboarding.currentStep': 'completed' }
+          : {})
+      }
+    });
+
+    await auditService.recordLog({
+      merchantId,
+      userId: req.user?.userId,
+      action: auditAction,
+      resource: 'merchants',
+      resourceId: merchantId,
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+      details: {
+        decision: validated.decision,
+        reason: validated.reason || null,
+        previousStatus: currentStatus.liveActivationStatus,
+        newStatus: targetStatus
+      }
+    });
+
+    const updatedOnboarding = await merchantOnboardingService.getOnboardingStatus(merchantId);
+    res.json({
+      success: true,
+      data: updatedOnboarding,
       meta: { timestamp: new Date().toISOString() }
     });
   } catch (err) {

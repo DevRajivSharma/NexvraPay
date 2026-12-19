@@ -47,6 +47,7 @@ export interface ReconciliationFilter {
   dateTo?: string | Date;
   limit?: number;
   skip?: number;
+  environment?: 'SANDBOX' | 'PRODUCTION';
 }
 
 export interface IReconciliationRepository {
@@ -86,7 +87,7 @@ export class MongoReconciliationRepository implements IReconciliationRepository 
   }
 
   async listCases(merchantId: string, filter?: ReconciliationFilter): Promise<{ cases: any[]; total: number }> {
-    const query: any = { merchantId };
+    const query: any = { merchantId, environment: filter?.environment || 'PRODUCTION' };
 
     if (filter?.status && filter.status !== 'ALL') {
       query.status = filter.status;

@@ -65,7 +65,7 @@ describe('Phase 3C.1: Admin Security & Configuration Hardening Test Suite', () =
     });
 
     it('permanently locks bootstrap once any SYSTEM_ADMIN exists or lock is established', () => {
-      let existingAdminCount = 1;
+      const existingAdminCount = 1;
       const isLocked = true;
 
       const isBootstrapAllowed = (adminCount: number, locked: boolean) => {

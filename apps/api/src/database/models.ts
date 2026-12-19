@@ -22,6 +22,12 @@ const UserSchema = new Schema(
     merchantId: { type: Schema.Types.ObjectId, ref: 'merchants', index: true },
     role: { type: String, enum: ['MERCHANT_ADMIN', 'MERCHANT_STAFF', 'SYSTEM_ADMIN'], default: 'MERCHANT_ADMIN' },
     status: { type: String, enum: ['ACTIVE', 'INVITED', 'SUSPENDED'], default: 'ACTIVE' },
+    emailVerified: { type: Boolean, default: false },
+    emailVerifiedAt: { type: Date, default: null },
+    emailVerificationTokenHash: { type: String, default: null },
+    emailVerificationExpiresAt: { type: Date, default: null },
+    passwordResetTokenHash: { type: String, default: null },
+    passwordResetExpiresAt: { type: Date, default: null },
     refreshTokenHash: { type: String },
     tokenFamily: { type: String }
   },
@@ -36,12 +42,45 @@ const MerchantSchema = new Schema(
     name: { type: String, required: true },
     email: { type: String, required: true, unique: true },
     upiConfig: {
-      vpa: { type: String, required: true, index: true },
-      businessName: { type: String, required: true },
+      vpa: { type: String, required: false, index: true },
+      businessName: { type: String, required: false },
       mcc: { type: String },
-      isAcceptingPayments: { type: Boolean, default: true }
+      isAcceptingPayments: { type: Boolean, default: false }
+    },
+    businessProfile: {
+      contactName: { type: String },
+      contactPhone: { type: String },
+      businessCategory: { type: String },
+      websiteUrl: { type: String },
+      description: { type: String },
+      supportEmail: { type: String },
+      supportPhone: { type: String }
     },
     status: { type: String, enum: ['ACTIVE', 'SUSPENDED', 'PENDING_VERIFICATION'], default: 'ACTIVE' },
+    liveActivation: {
+      status: {
+        type: String,
+        enum: [
+          'NOT_READY',
+          'READY_FOR_VERIFICATION',
+          'VERIFICATION_PENDING',
+          'READY_FOR_ACTIVATION',
+          'ACTIVE',
+          'ACTION_REQUIRED',
+          'SUSPENDED'
+        ],
+        default: 'NOT_READY'
+      },
+      requestedAt: { type: Date, default: null },
+      reviewedAt: { type: Date, default: null },
+      reviewedBy: { type: String, default: null },
+      rejectionReason: { type: String, default: null },
+      workflowVerifiedAt: { type: Date, default: null },
+      workflowVerificationPaymentId: { type: String, default: null },
+      verifiedConfigHash: { type: String, default: null },
+      verificationLockAt: { type: Date, default: null },
+      verificationLockToken: { type: String, default: null }
+    },
     disabledNotificationPackages: [{ type: String }],
     onboarding: {
       completed: { type: Boolean, default: false },
@@ -126,6 +165,11 @@ MerchantIntegrationSchema.index({ merchantId: 1, type: 1 }, { unique: true });
 const PaymentRequestSchema = new Schema(
   {
     merchantId: { type: Schema.Types.ObjectId, ref: 'merchants', required: true, index: true },
+    environment: {
+      type: String,
+      enum: ['SANDBOX', 'PRODUCTION', 'LEGACY_UNCLASSIFIED'],
+      index: true
+    },
     orderId: { type: String, required: true, index: true },
     amountPaise: { type: Number, required: true },
     currency: { type: String, default: 'INR' },
@@ -156,16 +200,33 @@ const PaymentRequestSchema = new Schema(
       verifiedAt: { type: Date }
     },
     paymentLinkRef: { type: String, index: true },
+    purpose: {
+      type: String,
+      enum: ['STANDARD', 'LIVE_WORKFLOW_VERIFICATION'],
+      default: 'STANDARD',
+      index: true
+    },
     expiresAt: { type: Date, required: true, index: true }
   },
   { timestamps: true }
 );
-PaymentRequestSchema.index({ merchantId: 1, orderId: 1 }, { unique: true });
+PaymentRequestSchema.index({ merchantId: 1, environment: 1, orderId: 1 }, { unique: true });
+PaymentRequestSchema.index({ merchantId: 1, environment: 1, status: 1, createdAt: -1 });
 PaymentRequestSchema.index(
-  { merchantId: 1, idempotencyKey: 1 },
+  { merchantId: 1, environment: 1, idempotencyKey: 1 },
   {
     unique: true,
     partialFilterExpression: { idempotencyKey: { $type: 'string' } }
+  }
+);
+PaymentRequestSchema.index(
+  { merchantId: 1, environment: 1, purpose: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      purpose: 'LIVE_WORKFLOW_VERIFICATION',
+      status: { $in: ['PENDING', 'PARTIAL_SUCCESS'] }
+    }
   }
 );
 
@@ -175,6 +236,11 @@ PaymentRequestSchema.index(
 const PaymentEvidenceSchema = new Schema(
   {
     merchantId: { type: Schema.Types.ObjectId, ref: 'merchants', required: true, index: true },
+    environment: {
+      type: String,
+      enum: ['SANDBOX', 'PRODUCTION', 'LEGACY_UNCLASSIFIED'],
+      index: true
+    },
     channel: { type: String, enum: Object.values(EvidenceChannel), required: true, index: true },
     provider: { type: String, enum: Object.values(EvidenceProvider), required: true, index: true },
     source: { type: String, enum: Object.values(EvidenceSource), required: true, index: true },
@@ -212,16 +278,22 @@ const PaymentEvidenceSchema = new Schema(
     matchedPaymentRequestId: { type: Schema.Types.ObjectId, ref: 'payment_requests' },
     matchedAt: { type: Date },
     capturedAt: { type: Date, default: Date.now },
+    provenance: {
+      type: String,
+      enum: ['OAUTH_GMAIL_SYNC', 'OAUTH_OUTLOOK_SYNC', 'ANDROID_COMPANION_DEVICE', 'SANDBOX_SIMULATION', 'MANUAL_SYNTHETIC', 'UNKNOWN'],
+      default: 'UNKNOWN',
+      index: true
+    },
     metadata: { type: Schema.Types.Mixed }
   },
   { timestamps: true }
 );
-PaymentEvidenceSchema.index({ merchantId: 1, deduplicationHash: 1 }, { unique: true });
-PaymentEvidenceSchema.index({ merchantId: 1, rawPayloadHash: 1 });
-PaymentEvidenceSchema.index({ merchantId: 1, status: 1 });
-PaymentEvidenceSchema.index({ merchantId: 1, utr: 1 });
-PaymentEvidenceSchema.index({ merchantId: 1, amountPaise: 1, status: 1 });
-PaymentEvidenceSchema.index({ merchantId: 1, provider: 1, providerMessageId: 1 });
+PaymentEvidenceSchema.index({ merchantId: 1, environment: 1, deduplicationHash: 1 }, { unique: true });
+PaymentEvidenceSchema.index({ merchantId: 1, environment: 1, rawPayloadHash: 1 });
+PaymentEvidenceSchema.index({ merchantId: 1, environment: 1, status: 1 });
+PaymentEvidenceSchema.index({ merchantId: 1, environment: 1, utr: 1 });
+PaymentEvidenceSchema.index({ merchantId: 1, environment: 1, amountPaise: 1, status: 1 });
+PaymentEvidenceSchema.index({ merchantId: 1, environment: 1, provider: 1, providerMessageId: 1 });
 
 /**
  * 6. Evidence Templates Schema (with Immutable Version History)
@@ -289,6 +361,11 @@ EvidenceTemplateSchema.index({ merchantId: 1, isArchived: 1 });
 const EvidenceIngestionAttemptSchema = new Schema(
   {
     merchantId: { type: Schema.Types.ObjectId, ref: 'merchants', required: true, index: true },
+    environment: {
+      type: String,
+      enum: ['SANDBOX', 'PRODUCTION', 'LEGACY_UNCLASSIFIED'],
+      index: true
+    },
     channel: { type: String, enum: Object.values(EvidenceChannel), required: true },
     provider: { type: String, enum: Object.values(EvidenceProvider), required: true },
     providerMessageId: { type: String, required: true, index: true },
@@ -310,6 +387,11 @@ EvidenceIngestionAttemptSchema.index({ merchantId: 1, attemptedAt: -1 });
 const PaymentEvidenceAssociationSchema = new Schema(
   {
     merchantId: { type: Schema.Types.ObjectId, ref: 'merchants', required: true, index: true },
+    environment: {
+      type: String,
+      enum: ['SANDBOX', 'PRODUCTION', 'LEGACY_UNCLASSIFIED'],
+      index: true
+    },
     paymentRequestId: { type: Schema.Types.ObjectId, ref: 'payment_requests', required: true, index: true },
     evidenceId: { type: Schema.Types.ObjectId, ref: 'payment_evidence', required: true, index: true },
     channel: { type: String, enum: Object.values(EvidenceChannel), required: true },
@@ -321,10 +403,10 @@ const PaymentEvidenceAssociationSchema = new Schema(
   },
   { timestamps: true }
 );
-PaymentEvidenceAssociationSchema.index({ merchantId: 1, paymentRequestId: 1 });
-PaymentEvidenceAssociationSchema.index({ merchantId: 1, evidenceId: 1 }, { unique: true });
+PaymentEvidenceAssociationSchema.index({ merchantId: 1, environment: 1, paymentRequestId: 1 });
+PaymentEvidenceAssociationSchema.index({ merchantId: 1, environment: 1, evidenceId: 1 }, { unique: true });
 PaymentEvidenceAssociationSchema.index({ paymentRequestId: 1, channel: 1 }, { unique: true });
-PaymentEvidenceAssociationSchema.index({ merchantId: 1, matchedUtr: 1 });
+PaymentEvidenceAssociationSchema.index({ merchantId: 1, environment: 1, matchedUtr: 1 });
 
 /**
  * 9. Android Devices Schema
@@ -337,9 +419,11 @@ const AndroidDeviceSchema = new Schema(
     deviceTokenHash: { type: String, required: true, index: true },
     fcmToken: { type: String },
     androidVersion: { type: String },
+    appVersion: { type: String },
     notificationAccessGranted: { type: Boolean, default: false },
     pendingUploadCount: { type: Number, default: 0 },
     lastSyncAt: { type: Date },
+    lastEvidenceAt: { type: Date },
     lastError: { type: String },
     lastHeartbeatAt: { type: Date, default: Date.now },
     pairedAt: { type: Date, default: Date.now },
@@ -390,6 +474,11 @@ ApiCredentialSchema.index({ merchantId: 1, isActive: 1 });
 const PaymentLinkSchema = new Schema(
   {
     merchantId: { type: Schema.Types.ObjectId, ref: 'merchants', required: true, index: true },
+    environment: {
+      type: String,
+      enum: ['SANDBOX', 'PRODUCTION', 'LEGACY_UNCLASSIFIED'],
+      index: true
+    },
     linkReference: { type: String, required: true, unique: true, index: true },
     title: { type: String, required: true },
     description: { type: String },
@@ -405,8 +494,8 @@ const PaymentLinkSchema = new Schema(
   },
   { timestamps: true }
 );
-PaymentLinkSchema.index({ merchantId: 1, status: 1 });
-PaymentLinkSchema.index({ merchantId: 1, createdAt: -1 });
+PaymentLinkSchema.index({ merchantId: 1, environment: 1, status: 1 });
+PaymentLinkSchema.index({ merchantId: 1, environment: 1, createdAt: -1 });
 
 /**
  * 11. Webhook Endpoints Schema
@@ -414,6 +503,11 @@ PaymentLinkSchema.index({ merchantId: 1, createdAt: -1 });
 const WebhookEndpointSchema = new Schema(
   {
     merchantId: { type: Schema.Types.ObjectId, ref: 'merchants', required: true, index: true },
+    environment: {
+      type: String,
+      enum: ['SANDBOX', 'PRODUCTION', 'LEGACY_UNCLASSIFIED'],
+      index: true
+    },
     url: { type: String, required: true },
     secret: { type: String, required: true },
     events: [{ type: String }],
@@ -422,6 +516,7 @@ const WebhookEndpointSchema = new Schema(
   },
   { timestamps: true }
 );
+WebhookEndpointSchema.index({ merchantId: 1, environment: 1, isActive: 1 });
 
 /**
  * 12. Webhook Events Schema
@@ -429,6 +524,11 @@ const WebhookEndpointSchema = new Schema(
 const WebhookEventSchema = new Schema(
   {
     merchantId: { type: Schema.Types.ObjectId, ref: 'merchants', required: true, index: true },
+    environment: {
+      type: String,
+      enum: ['SANDBOX', 'PRODUCTION', 'LEGACY_UNCLASSIFIED'],
+      index: true
+    },
     eventType: { type: String, required: true, index: true },
     payload: { type: Schema.Types.Mixed, required: true },
     status: { type: String, enum: ['PENDING', 'PROCESSING', 'DISPATCHED'], default: 'PENDING' }
@@ -442,6 +542,11 @@ const WebhookEventSchema = new Schema(
 const WebhookDeliverySchema = new Schema(
   {
     merchantId: { type: Schema.Types.ObjectId, ref: 'merchants', required: true, index: true },
+    environment: {
+      type: String,
+      enum: ['SANDBOX', 'PRODUCTION', 'LEGACY_UNCLASSIFIED'],
+      index: true
+    },
     endpointId: { type: Schema.Types.ObjectId, ref: 'webhook_endpoints', required: true, index: true },
     eventId: { type: Schema.Types.ObjectId, ref: 'webhook_events', required: true },
     eventType: { type: String },
@@ -456,7 +561,7 @@ const WebhookDeliverySchema = new Schema(
   },
   { timestamps: true }
 );
-WebhookDeliverySchema.index({ merchantId: 1, createdAt: -1 });
+WebhookDeliverySchema.index({ merchantId: 1, environment: 1, createdAt: -1 });
 
 /**
  * 14. Reconciliation Cases Schema
@@ -507,21 +612,27 @@ const ReconciliationCaseSchema = new Schema(
     checkoutReference: { type: String },
     hasEmailEvidence: { type: Boolean, default: false },
     hasAndroidEvidence: { type: Boolean, default: false },
+    environment: {
+      type: String,
+      enum: ['SANDBOX', 'PRODUCTION', 'LEGACY_UNCLASSIFIED'],
+      index: true
+    },
     resolvedByUserId: { type: Schema.Types.ObjectId, ref: 'users' },
     resolutionNotes: { type: String },
     history: [ReconciliationHistoryEntrySchema]
   },
   { timestamps: true }
 );
-ReconciliationCaseSchema.index({ merchantId: 1, paymentRequestId: 1, caseType: 1, status: 1 });
-ReconciliationCaseSchema.index({ merchantId: 1, status: 1 });
-ReconciliationCaseSchema.index({ merchantId: 1, createdAt: -1 });
+ReconciliationCaseSchema.index({ merchantId: 1, environment: 1, paymentRequestId: 1, caseType: 1, status: 1 });
+ReconciliationCaseSchema.index({ merchantId: 1, environment: 1, status: 1 });
+ReconciliationCaseSchema.index({ merchantId: 1, environment: 1, createdAt: -1 });
 
 /**
  * 15. Background Jobs Schema (Durable Leases & Retries)
  */
 const BackgroundJobSchema = new Schema(
   {
+    environment: { type: String, enum: ['SANDBOX', 'PRODUCTION'], index: true },
     name: { type: String, required: true, index: true },
     payload: { type: Schema.Types.Mixed, default: {} },
     status: {
@@ -545,6 +656,7 @@ const BackgroundJobSchema = new Schema(
  */
 const OutboxEventSchema = new Schema(
   {
+    environment: { type: String, enum: ['SANDBOX', 'PRODUCTION'], index: true },
     aggregateType: { type: String, required: true, index: true },
     aggregateId: { type: String, required: true, index: true },
     eventType: { type: String, required: true },
@@ -560,6 +672,7 @@ const OutboxEventSchema = new Schema(
 const AuditLogSchema = new Schema(
   {
     merchantId: { type: Schema.Types.ObjectId, ref: 'merchants', index: true },
+    environment: { type: String, enum: ['SANDBOX', 'PRODUCTION'], index: true },
     userId: { type: Schema.Types.ObjectId, ref: 'users', index: true },
     action: { type: String, required: true },
     resource: { type: String, required: true },
@@ -584,6 +697,8 @@ const PlatformConfigSchema = new Schema(
     webhookBackoffFactor: { type: Number, default: 4 },
     evidenceRetentionDays: { type: Number, default: 90 },
     rateLimitPerMinute: { type: Number, default: 120 },
+    livePaymentsEnabled: { type: Boolean, default: true },
+    requireAdminApprovalForLive: { type: Boolean, default: true },
     updatedBy: { type: Schema.Types.ObjectId, ref: 'users' }
   },
   { timestamps: true }

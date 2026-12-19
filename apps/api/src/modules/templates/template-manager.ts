@@ -165,7 +165,7 @@ export class TemplateManager {
     if (!rawText) return '';
     return rawText
       // Remove zero-width characters (BOM, zero-width space, word joiner, etc.)
-      .replace(/[\u200B\u200C\u200D\uFEFF]/g, '')
+      .replace(/\u200B|\u200C|\u200D|\uFEFF/g, '')
       // Replace non-breaking spaces and other special unicode whitespace with standard ASCII space
       .replace(/[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g, ' ')
       // Standardize Windows (\r\n) and classic Mac (\r) line breaks to standard Unix (\n)

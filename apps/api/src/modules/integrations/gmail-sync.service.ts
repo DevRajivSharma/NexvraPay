@@ -360,7 +360,7 @@ export class GmailSyncService {
               subject: parsed.subject,
               snippet: parsed.snippet
             }
-          });
+          }, { trustedProvenance: 'OAUTH_GMAIL_SYNC' });
 
           if (ingestResult.isDuplicate) {
             duplicatesCount++;

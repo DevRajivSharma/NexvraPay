@@ -7,7 +7,7 @@ import {
   WebhookEventModel,
   WebhookDeliveryModel
 } from '../../database/models.js';
-import { WebhookEventType } from '@nexvrapay/shared-types';
+import { WebhookEventType, EnvironmentType } from '@nexvrapay/shared-types';
 import { isPrivateOrReservedIp } from '@nexvrapay/validation';
 import { config } from '../../config/index.js';
 import { platformConfigService } from '../admin/platform-config.service.js';
@@ -99,11 +99,16 @@ export class WebhookService {
     eventDocId: string,
     eventType: string,
     payload: Record<string, any>,
-    attempt = 1
+    attempt = 1,
+    environment?: EnvironmentType
   ): Promise<{ success: boolean; statusCode?: number; latencyMs?: number; errorMessage?: string; responseBody?: string }> {
+    const resolvedEnv: EnvironmentType =
+      environment || (endpoint.environment === 'SANDBOX' ? 'SANDBOX' : 'PRODUCTION');
+
     const payloadString = JSON.stringify({
       id: eventDocId,
       event: eventType,
+      environment: resolvedEnv,
       createdAt: new Date().toISOString(),
       data: payload
     });
@@ -186,6 +191,9 @@ export class WebhookService {
             'X-RGS-Signature': signatureHeader,
             'X-RGS-Event': eventType,
             'X-RGS-Delivery-Attempt': attempt.toString(),
+            'X-NexvraPay-Signature': signatureHeader,
+            'X-NexvraPay-Event': eventType,
+            'X-NexvraPay-Delivery-Attempt': attempt.toString(),
             'Content-Length': payloadBuffer.length,
             'Host': parsedUrl.host
           },
@@ -232,7 +240,7 @@ export class WebhookService {
             return;
           }
 
-          let responseChunks: Buffer[] = [];
+          const responseChunks: Buffer[] = [];
           let totalBytes = 0;
           res.on('data', (chunk: Buffer) => {
             if (totalBytes < 1000) {
@@ -326,6 +334,7 @@ export class WebhookService {
     // Persist delivery audit
     await WebhookDeliveryModel.create({
       merchantId: endpoint.merchantId,
+      environment: resolvedEnv,
       endpointId: endpoint._id,
       eventId: eventDocId,
       eventType,
@@ -355,22 +364,25 @@ export class WebhookService {
   public async dispatchEvent(
     merchantId: string,
     eventType: WebhookEventType | string,
-    payload: Record<string, any>
+    payload: Record<string, any>,
+    environment: EnvironmentType = 'PRODUCTION'
   ): Promise<{ eventId: string; endpointsNotified: number }> {
     if (!merchantId) throw new Error('merchantId is required');
 
     // 1. Persist Webhook Event
     const eventDoc = await WebhookEventModel.create({
       merchantId,
+      environment,
       eventType,
       payload,
       status: 'PENDING'
     });
     const eventId = eventDoc._id.toString();
 
-    // 2. Discover registered active endpoints subscribed to this eventType or '*'
+    // 2. Discover registered active endpoints in the SAME environment subscribed to this eventType or '*'
     const endpoints = await WebhookEndpointModel.find({
       merchantId,
+      environment,
       isActive: true,
       $or: [
         { events: eventType },
@@ -383,7 +395,7 @@ export class WebhookService {
 
     for (const endpoint of endpoints) {
       // Dispatch delivery asynchronously (non-blocking)
-      this.deliverToEndpoint(endpoint, eventId, eventType, payload, 1)
+      this.deliverToEndpoint(endpoint, eventId, eventType, payload, 1, environment)
         .then((result) => {
           if (result.success) {
             endpointsNotified++;
@@ -419,22 +431,24 @@ export class WebhookService {
         const endpoint = await WebhookEndpointModel.findById(delivery.endpointId);
         const event = await WebhookEventModel.findById(delivery.eventId);
 
-        if (!endpoint || !endpoint.isActive || !event) {
-          // If endpoint was deleted or disabled, mark delivery as DEAD_LETTER
+        if (!endpoint || !endpoint.isActive || !event || (endpoint.environment && event.environment && endpoint.environment !== event.environment)) {
+          // If endpoint was deleted, disabled, or environment-mismatched, mark delivery as DEAD_LETTER
           await WebhookDeliveryModel.findByIdAndUpdate(delivery._id, {
             status: 'DEAD_LETTER',
-            errorMessage: 'Endpoint disabled, deleted, or webhook event data missing'
+            errorMessage: 'Endpoint disabled, deleted, environment-mismatched, or webhook event data missing'
           });
           continue;
         }
 
+        const retryEnv: EnvironmentType = event.environment === 'SANDBOX' ? 'SANDBOX' : 'PRODUCTION';
         const nextAttempt = (delivery.attempts || 1) + 1;
         const result = await this.deliverToEndpoint(
           endpoint,
           event._id.toString(),
           event.eventType,
           event.payload,
-          nextAttempt
+          nextAttempt,
+          retryEnv
         );
 
         const isDeadLetter = !result.success && nextAttempt >= 5;
@@ -465,10 +479,15 @@ export class WebhookService {
   /**
    * Allows a merchant to manually authorize re-delivery of a failed or dead-letter webhook delivery.
    */
-  public async manualRetryDelivery(merchantId: string, deliveryId: string): Promise<any> {
+  public async manualRetryDelivery(
+    merchantId: string,
+    deliveryId: string,
+    environment: EnvironmentType = 'PRODUCTION'
+  ): Promise<any> {
     const delivery = await WebhookDeliveryModel.findOne({
       _id: deliveryId,
-      merchantId
+      merchantId,
+      environment
     });
 
     if (!delivery) {
@@ -477,7 +496,8 @@ export class WebhookService {
 
     const endpoint = await WebhookEndpointModel.findOne({
       _id: delivery.endpointId,
-      merchantId
+      merchantId,
+      environment
     });
 
     if (!endpoint) {
@@ -486,7 +506,8 @@ export class WebhookService {
 
     const event = await WebhookEventModel.findOne({
       _id: delivery.eventId,
-      merchantId
+      merchantId,
+      environment
     });
 
     if (!event) {
@@ -498,7 +519,8 @@ export class WebhookService {
       event._id.toString(),
       event.eventType,
       event.payload,
-      (delivery.attempts || 1) + 1
+      (delivery.attempts || 1) + 1,
+      environment
     );
 
     delivery.status = result.success ? 'SUCCESS' : 'FAILED';
@@ -528,7 +550,8 @@ export class WebhookService {
    */
   public async testEndpoint(
     merchantId: string,
-    endpointId: string
+    endpointId: string,
+    environment: EnvironmentType = 'PRODUCTION'
   ): Promise<{
     success: boolean;
     statusCode?: number;
@@ -538,7 +561,8 @@ export class WebhookService {
   }> {
     const endpoint = await WebhookEndpointModel.findOne({
       _id: endpointId,
-      merchantId
+      merchantId,
+      environment
     });
 
     if (!endpoint) {
@@ -547,9 +571,11 @@ export class WebhookService {
 
     const testEvent = await WebhookEventModel.create({
       merchantId,
+      environment,
       eventType: 'test.ping',
       payload: {
         message: 'This is a test notification from NexvraPay',
+        environment,
         endpointId: endpoint._id.toString(),
         sentAt: new Date().toISOString()
       },
@@ -561,7 +587,8 @@ export class WebhookService {
       testEvent._id.toString(),
       'test.ping',
       testEvent.payload,
-      1
+      1,
+      environment
     );
 
     testEvent.status = result.success ? 'DISPATCHED' : 'PROCESSING';

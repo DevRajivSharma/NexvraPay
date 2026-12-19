@@ -556,6 +556,24 @@ export interface PaymentLink {
 }
 
 /**
+ * Execution Environment (strictly isolated Sandbox vs Production)
+ */
+export enum AppEnvironment {
+  SANDBOX = 'SANDBOX',
+  PRODUCTION = 'PRODUCTION',
+}
+
+export type EnvironmentType = 'SANDBOX' | 'PRODUCTION';
+
+export type EvidenceProvenance =
+  | 'OAUTH_GMAIL_SYNC'
+  | 'OAUTH_OUTLOOK_SYNC'
+  | 'ANDROID_COMPANION_DEVICE'
+  | 'SANDBOX_SIMULATION'
+  | 'MANUAL_SYNTHETIC'
+  | 'UNKNOWN';
+
+/**
  * API Key Environment
  */
 export enum ApiKeyEnvironment {

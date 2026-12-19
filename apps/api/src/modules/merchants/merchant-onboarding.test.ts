@@ -16,6 +16,10 @@ class MockOnboardingRepository implements IMerchantOnboardingRepository {
     return this.merchant;
   }
 
+  async findPrimaryUser(_merchantId: string) {
+    return { emailVerified: true };
+  }
+
   async findBankAccounts(_merchantId: string) {
     return this.bankAccounts;
   }
@@ -64,7 +68,7 @@ describe('Phase 4B: Merchant Guided Onboarding Service', () => {
       _id: 'm1',
       name: 'Test Merchant',
       email: 'm1@example.com',
-      upiConfig: { vpa: 'test@upi', isAcceptingPayments: true }
+      upiConfig: { vpa: 'test@upi', businessName: 'Test Merchant', isAcceptingPayments: true }
     };
     // No bank account, no email, no android
     const service = new MerchantOnboardingService(repo);
@@ -87,7 +91,7 @@ describe('Phase 4B: Merchant Guided Onboarding Service', () => {
       _id: 'm1',
       name: 'Test Merchant',
       email: 'm1@example.com',
-      upiConfig: { vpa: 'test@upi', isAcceptingPayments: true }
+      upiConfig: { vpa: 'test@upi', businessName: 'Test Merchant', isAcceptingPayments: true }
     };
     repo.bankAccounts = [{ _id: 'b1', bankName: 'HDFC', isActive: true }];
     // Gmail connected, but no Android device
@@ -115,7 +119,7 @@ describe('Phase 4B: Merchant Guided Onboarding Service', () => {
       _id: 'm1',
       name: 'Test Merchant',
       email: 'm1@example.com',
-      upiConfig: { vpa: 'test@upi', isAcceptingPayments: true }
+      upiConfig: { vpa: 'test@upi', businessName: 'Test Merchant', isAcceptingPayments: true }
     };
     repo.bankAccounts = [{ _id: 'b1', bankName: 'Union Bank', accountSuffix: '0562', isActive: true }];
     repo.gmailIntegration = {
@@ -140,7 +144,7 @@ describe('Phase 4B: Merchant Guided Onboarding Service', () => {
     assert.strictEqual(status.checks.emailTemplateApproved, true);
     assert.strictEqual(status.checks.androidTemplateApproved, true);
     assert.strictEqual(status.missingCapabilities.length, 0);
-    assert.ok(status.readinessMessage.includes('Dual-source verification active'));
+    assert.ok(status.readinessMessage.includes('Dual-source verification'));
   });
 
   it('updates and persists onboarding step progression and handles dismissal', async () => {
@@ -149,7 +153,7 @@ describe('Phase 4B: Merchant Guided Onboarding Service', () => {
       _id: 'm1',
       name: 'Test Merchant',
       email: 'm1@example.com',
-      upiConfig: { vpa: 'test@upi', isAcceptingPayments: true },
+      upiConfig: { vpa: 'test@upi', businessName: 'Test Merchant', isAcceptingPayments: true },
       onboarding: { currentStep: 'business', completedSteps: [] }
     };
 

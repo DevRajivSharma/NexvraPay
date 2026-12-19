@@ -1,5 +1,5 @@
 import { Router, Request, Response } from 'express';
-import { requireAuth, AuthenticatedRequest } from '../../middleware/auth.js';
+import { requireAuth, requireMerchantSession, AuthenticatedRequest } from '../../middleware/auth.js';
 import { config } from '../../config/index.js';
 import { MerchantIntegrationModel } from '../../database/models.js';
 import { defaultGmailOAuthService, GmailOAuthService } from './gmail-oauth.service.js';
@@ -14,7 +14,7 @@ const router = Router();
 /**
  * GET /v1/integrations/gmail/connect - Initiates Google OAuth connection flow
  */
-router.get('/gmail/connect', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+router.get('/gmail/connect', requireAuth, requireMerchantSession, (req: AuthenticatedRequest, res: Response) => {
   try {
     const { url, state } = defaultGmailOAuthService.getAuthorizationUrl(req.merchantId!);
     res.json({
@@ -100,7 +100,7 @@ router.get('/gmail/callback', async (req: Request, res: Response) => {
 /**
  * GET /v1/integrations/gmail/status - Retrieves Gmail integration status for merchant
  */
-router.get('/gmail/status', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+router.get('/gmail/status', requireAuth, requireMerchantSession, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const integration = await MerchantIntegrationModel.findOne({
       merchantId: req.merchantId!,
@@ -149,7 +149,7 @@ router.get('/gmail/status', requireAuth, async (req: AuthenticatedRequest, res: 
 /**
  * POST /v1/integrations/gmail/sync - Triggers synchronization of transaction alert emails
  */
-router.post('/gmail/sync', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+router.post('/gmail/sync', requireAuth, requireMerchantSession, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const lookbackDays = req.body?.lookbackDays ? parseInt(req.body.lookbackDays, 10) : undefined;
     const maxMessages = req.body?.maxMessages ? parseInt(req.body.maxMessages, 10) : undefined;
@@ -176,7 +176,7 @@ router.post('/gmail/sync', requireAuth, async (req: AuthenticatedRequest, res: R
 /**
  * DELETE /v1/integrations/gmail/disconnect - Disconnects Gmail and revokes OAuth tokens
  */
-router.delete('/gmail/disconnect', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+router.delete('/gmail/disconnect', requireAuth, requireMerchantSession, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const integration = await MerchantIntegrationModel.findOne({
       merchantId: req.merchantId!,

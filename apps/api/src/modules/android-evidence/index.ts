@@ -1,8 +1,9 @@
 import { Router, Response, Request } from 'express';
 import crypto from 'crypto';
 import mongoose from 'mongoose';
-import { requireAuth, AuthenticatedRequest } from '../../middleware/auth.js';
+import { requireAuth, requireMerchantSession, AuthenticatedRequest } from '../../middleware/auth.js';
 import { requireDeviceAuth, AuthenticatedDeviceRequest } from '../../middleware/device-auth.js';
+import { pairingRateLimiter } from '../../middleware/rate-limiter.js';
 import {
   EvidenceProvider,
   EvidenceChannel,
@@ -17,6 +18,7 @@ import {
 } from '@nexvrapay/validation';
 import {
   AndroidDeviceModel,
+  AuditLogModel,
   DevicePairingCodeModel,
   EvidenceTemplateModel,
   MerchantBankAccountModel,
@@ -29,22 +31,6 @@ import { TemplateManager } from '../templates/template-manager.js';
 
 const router = Router();
 
-/**
- * Helper to authenticate either merchant JWT session or device token
- */
-async function authenticateMerchantOrDevice(req: any, res: Response, next: any) {
-  const authHeader = req.headers['authorization'];
-  const deviceHeader = req.headers['x-device-token'] as string;
-
-  // If device token header present, or Bearer starts with dev_
-  if (deviceHeader || (authHeader && authHeader.startsWith('Bearer dev_'))) {
-    return requireDeviceAuth(req, res, next);
-  }
-
-  // Otherwise, use merchant session JWT
-  return requireAuth(req, res, next);
-}
-
 // -------------------------------------------------------------
 // 1. DEVICE PAIRING & MANAGEMENT ENDPOINTS
 // -------------------------------------------------------------
@@ -53,7 +39,7 @@ async function authenticateMerchantOrDevice(req: any, res: Response, next: any) 
  * POST /devices/generate-pairing-code
  * Merchant generates an 8-character rotating pairing code to bind a new companion device.
  */
-router.post(['/devices/generate-pairing-code', '/generate-pairing-code'], requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+router.post(['/devices/generate-pairing-code', '/generate-pairing-code'], requireAuth, requireMerchantSession, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const merchantId = req.merchantId!;
     const merchant = (await findMerchantByIdDefensive(merchantId)) as any;
@@ -104,17 +90,35 @@ router.post(['/devices/generate-pairing-code', '/generate-pairing-code'], requir
  * POST /devices/pair
  * Android Companion submits pairing code and device fingerprint to securely pair.
  */
-router.post(['/devices/pair', '/pair'], async (req: Request, res: Response): Promise<void> => {
+router.post(['/devices/pair', '/pair'], pairingRateLimiter, async (req: Request, res: Response): Promise<void> => {
   try {
     const validated = PairDeviceSchema.parse(req.body);
+    const now = new Date();
 
-    const pairingRecord = await DevicePairingCodeModel.findOne({
-      code: validated.pairingCode.toUpperCase(),
-      used: false,
-      expiresAt: { $gt: new Date() }
-    });
+    // Atomic single-use consumption prevents concurrent replay of the same pairing code
+    const pairingRecord = await DevicePairingCodeModel.findOneAndUpdate(
+      {
+        code: validated.pairingCode.toUpperCase(),
+        used: false,
+        expiresAt: { $gt: now }
+      },
+      {
+        $set: { used: true, usedAt: now }
+      },
+      { new: true }
+    );
 
     if (!pairingRecord) {
+      AuditLogModel.create({
+        actorId: 'android_pairing',
+        actorType: 'SYSTEM',
+        action: 'DEVICE_PAIRING_FAILED',
+        entityType: 'AndroidDevice',
+        entityId: 'invalid_code',
+        ipAddress: req.ip,
+        metadata: { reason: 'INVALID_EXPIRED_OR_USED_CODE' }
+      }).catch(() => {});
+
       res.status(400).json({
         success: false,
         error: {
@@ -136,17 +140,40 @@ router.post(['/devices/pair', '/pair'], async (req: Request, res: Response): Pro
       return;
     }
 
-    // Mark pairing code as used
-    pairingRecord.used = true;
-    await pairingRecord.save();
+    // Prevent cross-merchant device fingerprint hijacking / unauthorized reassignment
+    const existingDevice = await AndroidDeviceModel.findOne({
+      deviceFingerprint: validated.deviceFingerprint
+    });
+    if (existingDevice && existingDevice.merchantId.toString() !== merchant._id.toString()) {
+      AuditLogModel.create({
+        merchantId: merchant._id,
+        actorId: 'android_pairing',
+        actorType: 'SYSTEM',
+        action: 'DEVICE_PAIRING_FINGERPRINT_CONFLICT',
+        entityType: 'AndroidDevice',
+        entityId: existingDevice._id.toString(),
+        ipAddress: req.ip,
+        metadata: { reason: 'CROSS_MERCHANT_FINGERPRINT_CONFLICT' }
+      }).catch(() => {});
+
+      res.status(409).json({
+        success: false,
+        error: {
+          code: 'DEVICE_FINGERPRINT_CONFLICT',
+          message: 'This device is already registered to another merchant account.'
+        },
+        meta: { timestamp: new Date().toISOString() }
+      });
+      return;
+    }
 
     // Generate secure device token
     const deviceToken = `dev_${crypto.randomBytes(32).toString('hex')}`;
     const deviceTokenHash = crypto.createHash('sha256').update(deviceToken).digest('hex');
 
-    // Upsert device registration
+    // Merchant-scoped device upsert
     const device = await AndroidDeviceModel.findOneAndUpdate(
-      { deviceFingerprint: validated.deviceFingerprint },
+      { merchantId: merchant._id, deviceFingerprint: validated.deviceFingerprint },
       {
         $set: {
           merchantId: merchant._id,
@@ -155,12 +182,23 @@ router.post(['/devices/pair', '/pair'], async (req: Request, res: Response): Pro
           deviceTokenHash,
           androidVersion: validated.androidVersion,
           status: 'PAIRED',
-          pairedAt: new Date(),
-          lastHeartbeatAt: new Date()
+          pairedAt: now,
+          lastHeartbeatAt: now
         }
       },
       { upsert: true, new: true }
     );
+
+    AuditLogModel.create({
+      merchantId: merchant._id,
+      actorId: device._id.toString(),
+      actorType: 'SYSTEM',
+      action: 'DEVICE_PAIRING_SUCCESS',
+      entityType: 'AndroidDevice',
+      entityId: device._id.toString(),
+      ipAddress: req.ip,
+      metadata: { deviceName: validated.deviceName }
+    }).catch(() => {});
 
     res.status(201).json({
       success: true,
@@ -186,7 +224,7 @@ router.post(['/devices/pair', '/pair'], async (req: Request, res: Response): Pro
  * GET /devices
  * Merchant lists all connected/paired Android companion devices.
  */
-router.get(['/devices', '/'], requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+router.get(['/devices', '/'], requireAuth, requireMerchantSession, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const merchantId = req.merchantId!;
     const devices = await AndroidDeviceModel.find({ merchantId })
@@ -272,14 +310,14 @@ async function revokeDeviceHandler(req: AuthenticatedRequest, res: Response): Pr
   }
 }
 
-router.delete(['/devices/:id', '/:id'], requireAuth, revokeDeviceHandler);
-router.post(['/devices/:id/revoke', '/:id/revoke'], requireAuth, revokeDeviceHandler);
+router.delete(['/devices/:id', '/:id'], requireAuth, requireMerchantSession, revokeDeviceHandler);
+router.post(['/devices/:id/revoke', '/:id/revoke'], requireAuth, requireMerchantSession, revokeDeviceHandler);
 
 /**
  * GET /devices/notification-sources
  * Returns all detected and known Android notification source packages and their active/disabled toggle state.
  */
-router.get(['/devices/notification-sources', '/notification-sources'], requireAuth, async (req: Request, res: Response) => {
+router.get(['/devices/notification-sources', '/notification-sources'], requireAuth, requireMerchantSession, async (req: Request, res: Response) => {
   try {
     const merchantId = (req as any).user?.merchantId || (req as any).merchantId;
     const merchant = await findMerchantByIdDefensive(merchantId) as any;
@@ -372,7 +410,7 @@ router.get(['/devices/notification-sources', '/notification-sources'], requireAu
  * POST /devices/notification-sources/:packageName/toggle
  * Enables or disables a specific notification source package for the merchant.
  */
-router.post(['/devices/notification-sources/:packageName/toggle', '/notification-sources/:packageName/toggle'], requireAuth, async (req: Request, res: Response): Promise<void> => {
+router.post(['/devices/notification-sources/:packageName/toggle', '/notification-sources/:packageName/toggle'], requireAuth, requireMerchantSession, async (req: Request, res: Response): Promise<void> => {
   try {
     const merchantId = (req as any).user?.merchantId || (req as any).merchantId;
     const packageName = req.params.packageName;
@@ -552,7 +590,7 @@ async function processNotificationIngestion(
     candidateBankAccountId
   );
 
-  let matchedTemplate: any = resolution?.matchedTemplate || null;
+  const matchedTemplate: any = resolution?.matchedTemplate || null;
   let extractedFields: any = resolution?.extractedFields || null;
 
   // 6. Fallback structured extraction if no approved template matched (for review display only)
@@ -638,7 +676,7 @@ async function processNotificationIngestion(
       snippet: notificationText,
       postTime
     }
-  });
+  }, { trustedProvenance: 'ANDROID_COMPANION_DEVICE' });
 
   // 9. Auto-match evidence against open payments if UNMATCHED
   if (result.evidenceId && result.evidenceStatus === EvidenceStatus.UNMATCHED) {
@@ -689,14 +727,14 @@ async function handleIngestEvidence(req: any, res: Response) {
   }
 }
 
-router.post('/ingest', authenticateMerchantOrDevice, handleIngestEvidence);
-router.post(['/devices/evidence', '/evidence'], authenticateMerchantOrDevice, handleIngestEvidence);
+router.post('/ingest', requireDeviceAuth, handleIngestEvidence);
+router.post(['/devices/evidence', '/evidence'], requireDeviceAuth, handleIngestEvidence);
 
 /**
  * POST /devices/sync
  * Batch sync offline queued notifications from Room SQLite queue.
  */
-router.post(['/devices/sync', '/sync'], authenticateMerchantOrDevice, async (req: any, res: Response) => {
+router.post(['/devices/sync', '/sync'], requireDeviceAuth, async (req: any, res: Response) => {
   try {
     const merchantId = req.merchantId!;
     const deviceId = req.deviceId;

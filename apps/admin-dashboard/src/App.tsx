@@ -9,6 +9,7 @@ import {
   AdminReconciliationCaseDto,
   PlatformConfigDto
 } from '@nexvrapay/api-contracts';
+import { LiveActivationReviewPanel } from './components/LiveActivationReviewPanel';
 
 const API_BASE = APP_URLS.api;
 
@@ -806,8 +807,10 @@ export default function App() {
               </button>
             </div>
 
+            <LiveActivationReviewPanel apiFetch={apiFetch} onToast={showToast} />
+
             {/* Filter Bar */}
-            <div style={{ display: 'flex', gap: '12px', marginBottom: '16px', background: '#FFFFFF', padding: '12px', border: '1px solid #E2E8F0', borderRadius: '8px' }}>
+            <div style={{ display: 'flex', gap: '12px', marginTop: '20px', marginBottom: '16px', background: '#FFFFFF', padding: '12px', border: '1px solid #E2E8F0', borderRadius: '8px' }}>
               <input
                 type="text"
                 placeholder="Search by name, email, or UPI VPA..."

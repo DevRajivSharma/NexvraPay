@@ -238,6 +238,7 @@ export default function App() {
         {/* Header */}
         <View style={styles.header}>
           <Image
+            // eslint-disable-next-line @typescript-eslint/no-require-imports
             source={require('./assets/icon.png')}
             style={{ width: 52, height: 52, borderRadius: 12, marginBottom: 10 }}
             accessibilityLabel="NexvraPay Companion Logo"

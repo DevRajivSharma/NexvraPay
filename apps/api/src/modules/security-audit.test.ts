@@ -71,7 +71,8 @@ describe('Phase 5A: Comprehensive Security, Reliability & Production Readiness A
           ADMIN_BOOTSTRAP_SECRET: 'default_dev_bootstrap_secret_min_16_chars' // Insecure default!
         });
       }, (err: any) => {
-        return err.errors?.some((e: any) => e.path.includes('ADMIN_BOOTSTRAP_SECRET'));
+        const list = err.issues || err.errors || [];
+        return list.some((e: any) => e.path.includes('ADMIN_BOOTSTRAP_SECRET'));
       });
     });
 
@@ -88,7 +89,8 @@ describe('Phase 5A: Comprehensive Security, Reliability & Production Readiness A
           ADMIN_BOOTSTRAP_SECRET: 'high_entropy_prod_admin_secret_99887766'
         });
       }, (err: any) => {
-        return err.errors?.some((e: any) => e.path.includes('JWT_ACCESS_SECRET'));
+        const list = err.issues || err.errors || [];
+        return list.some((e: any) => e.path.includes('JWT_ACCESS_SECRET'));
       });
     });
 

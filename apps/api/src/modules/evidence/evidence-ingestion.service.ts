@@ -1,5 +1,7 @@
 import {
   EvidenceStatus,
+  EvidenceProvenance,
+  EnvironmentType,
   getEvidenceChannel,
   NormalizedEvidence
 } from '@nexvrapay/shared-types';
@@ -21,25 +23,25 @@ export interface IngestionResult {
 }
 
 export interface IEvidenceIngestionRepository {
-  findEvidenceByDeduplicationHash(merchantId: string, deduplicationHash: string): Promise<any>;
-  findEvidenceByRawPayloadHash?(merchantId: string, channel: string, rawPayloadHash: string): Promise<any>;
-  findEvidenceByUtr?(merchantId: string, utr: string): Promise<any[]>;
+  findEvidenceByDeduplicationHash(merchantId: string, deduplicationHash: string, environment?: EnvironmentType): Promise<any>;
+  findEvidenceByRawPayloadHash?(merchantId: string, channel: string, rawPayloadHash: string, environment?: EnvironmentType): Promise<any>;
+  findEvidenceByUtr?(merchantId: string, utr: string, environment?: EnvironmentType): Promise<any[]>;
   updateEvidenceStatus?(merchantId: string, evidenceId: string, status: EvidenceStatus, rejectionReason?: string): Promise<any>;
   createEvidence(merchantId: string, data: any): Promise<any>;
   createAttempt(merchantId: string, data: any): Promise<any>;
 }
 
 export class MongoEvidenceIngestionRepository implements IEvidenceIngestionRepository {
-  async findEvidenceByDeduplicationHash(merchantId: string, deduplicationHash: string): Promise<any> {
-    return PaymentEvidenceModel.findOne({ merchantId, deduplicationHash });
+  async findEvidenceByDeduplicationHash(merchantId: string, deduplicationHash: string, environment: EnvironmentType = 'PRODUCTION'): Promise<any> {
+    return PaymentEvidenceModel.findOne({ merchantId, environment, deduplicationHash });
   }
 
-  async findEvidenceByRawPayloadHash(merchantId: string, channel: string, rawPayloadHash: string): Promise<any> {
-    return PaymentEvidenceModel.findOne({ merchantId, channel, rawPayloadHash });
+  async findEvidenceByRawPayloadHash(merchantId: string, channel: string, rawPayloadHash: string, environment: EnvironmentType = 'PRODUCTION'): Promise<any> {
+    return PaymentEvidenceModel.findOne({ merchantId, environment, channel, rawPayloadHash });
   }
 
-  async findEvidenceByUtr(merchantId: string, utr: string): Promise<any[]> {
-    return PaymentEvidenceModel.find({ merchantId, utr });
+  async findEvidenceByUtr(merchantId: string, utr: string, environment: EnvironmentType = 'PRODUCTION'): Promise<any[]> {
+    return PaymentEvidenceModel.find({ merchantId, environment, utr });
   }
 
   async updateEvidenceStatus(merchantId: string, evidenceId: string, status: EvidenceStatus, rejectionReason?: string): Promise<any> {
@@ -71,9 +73,15 @@ export class EvidenceIngestionService {
    */
   public async ingestEvidence(
     input: RawEvidenceInput,
-    options?: { idempotencyKey?: string; ipAddress?: string }
+    options?: { idempotencyKey?: string; ipAddress?: string; trustedProvenance?: EvidenceProvenance; environment?: EnvironmentType }
   ): Promise<IngestionResult> {
     const channel = getEvidenceChannel(input.provider);
+    const environment: EnvironmentType =
+      options?.trustedProvenance === 'SANDBOX_SIMULATION'
+        ? 'SANDBOX'
+        : options?.environment === 'SANDBOX' && options?.trustedProvenance === ('SANDBOX_SIMULATION' as any)
+          ? 'SANDBOX'
+          : 'PRODUCTION';
 
     // 1. Calculate deduplication hash upfront
     const deduplicationHash = EvidenceSecurity.computeDeduplicationHash(
@@ -100,26 +108,29 @@ export class EvidenceIngestionService {
     }
 
     // --- MULTI-TIER DEDUPLICATION & CONFLICT DETECTION ---
-    // Tier 1: Check by exact deduplication hash (same provider message ID)
+    // Tier 1: Check by exact deduplication hash (same provider message ID within environment)
     let existing = await this.repository.findEvidenceByDeduplicationHash(
       input.merchantId,
-      deduplicationHash
+      deduplicationHash,
+      environment
     );
 
-    // Tier 2: Check by raw payload hash within the same channel
+    // Tier 2: Check by raw payload hash within the same channel and environment
     if (!existing && normalized.rawPayloadHash && this.repository.findEvidenceByRawPayloadHash) {
       existing = await this.repository.findEvidenceByRawPayloadHash(
         input.merchantId,
         channel,
-        normalized.rawPayloadHash
+        normalized.rawPayloadHash,
+        environment
       );
     }
 
-    // Tier 3: Check by non-null UTR within the same merchant
+    // Tier 3: Check by non-null UTR within the same merchant and environment
     if (normalized.utr && this.repository.findEvidenceByUtr) {
       const existingUtrDocs = await this.repository.findEvidenceByUtr(
         input.merchantId,
-        normalized.utr
+        normalized.utr,
+        environment
       );
 
       if (existingUtrDocs && existingUtrDocs.length > 0) {
@@ -156,6 +167,7 @@ export class EvidenceIngestionService {
     if (existing) {
       // Record duplicate ingestion attempt
       const attempt = await this.repository.createAttempt(input.merchantId, {
+        environment,
         channel,
         provider: input.provider,
         providerMessageId: input.providerMessageId,
@@ -179,6 +191,7 @@ export class EvidenceIngestionService {
     try {
       // 4. Persist PaymentEvidence record
       const evidenceDoc = await this.repository.createEvidence(input.merchantId, {
+        environment,
         bankAccountId: input.bankAccountId || normalized.bankAccountId || null,
         channel,
         provider: input.provider,
@@ -194,6 +207,7 @@ export class EvidenceIngestionService {
         receivedAt: normalized.receivedAt,
         status: initialStatus,
         rejectionReason: rejectionReason,
+        provenance: options?.trustedProvenance || 'UNKNOWN',
         deduplicationHash,
         rawPayloadHash: normalized.rawPayloadHash,
         encryptedRawPayload: normalized.encryptedRawPayload,
@@ -275,7 +289,7 @@ export class EvidenceIngestionService {
    */
   public static async ingestEvidence(
     input: RawEvidenceInput,
-    options?: { idempotencyKey?: string; ipAddress?: string }
+    options?: { idempotencyKey?: string; ipAddress?: string; trustedProvenance?: EvidenceProvenance; environment?: EnvironmentType }
   ): Promise<IngestionResult> {
     return defaultEvidenceIngestionService.ingestEvidence(input, options);
   }

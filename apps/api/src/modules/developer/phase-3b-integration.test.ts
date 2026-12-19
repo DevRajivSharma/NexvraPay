@@ -42,7 +42,7 @@ describe('Phase 3B: End-to-End Developer API & Integration Test Suite', () => {
 
       assert.ok(crypto.timingSafeEqual(bufA, bufB), 'Timing-safe match must succeed for genuine secret');
 
-      const tampered = rawSecret.slice(0, -1) + '0';
+      const tampered = rawSecret.slice(0, -1) + (rawSecret.endsWith('0') ? '1' : '0');
       const tamperedHash = crypto.createHash('sha256').update(tampered).digest('hex');
       assert.ok(!crypto.timingSafeEqual(bufA, Buffer.from(tamperedHash, 'hex')), 'Timing-safe match must fail for tampered secret');
     });
@@ -262,8 +262,8 @@ describe('Phase 3B: End-to-End Developer API & Integration Test Suite', () => {
       assert.ok(client);
       assert.ok(client.payments);
       assert.ok(client.paymentLinks);
+      assert.ok(client.sandbox);
       assert.ok(client.webhooks);
-      assert.ok(client.reconciliation);
     });
 
     it('verifies SDK custom error hierarchy and HTTP status mappings', () => {
@@ -273,7 +273,7 @@ describe('Phase 3B: End-to-End Developer API & Integration Test Suite', () => {
 
       const forErr = new ForbiddenError('Scope required');
       assert.equal(forErr.statusCode, 403);
-      assert.equal(forErr.name, 'ForbiddenError');
+      assert.equal(forErr.name, 'PermissionError');
 
       const valErr = new ValidationError('Bad amount');
       assert.equal(valErr.statusCode, 400);

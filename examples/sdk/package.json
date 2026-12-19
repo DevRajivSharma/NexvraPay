@@ -1,0 +1,16 @@
+{
+  "name": "nexvrapay-sdk-examples",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "esm": "node basic-esm.mjs",
+    "cjs": "node basic-cjs.cjs",
+    "sandbox": "node sandbox-simulation.mjs",
+    "express": "node express-checkout.mjs"
+  },
+  "dependencies": {
+    "express": "^4.21.1",
+    "nexvrapay": "file:../../packages/sdk"
+  }
+}

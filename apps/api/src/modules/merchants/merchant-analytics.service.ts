@@ -2,7 +2,8 @@ import mongoose from 'mongoose';
 import {
   PaymentStatus,
   EvidenceChannel,
-  EvidenceStatus
+  EvidenceStatus,
+  EnvironmentType
 } from '@nexvrapay/shared-types';
 import {
   MerchantAnalyticsSummaryDto,
@@ -28,6 +29,7 @@ export interface AnalyticsFilterParams {
   status?: PaymentStatus;
   bankAccountId?: string;
   source?: 'ALL' | 'LINK' | 'DIRECT';
+  environment?: EnvironmentType;
 }
 
 export interface ReportExportParams extends AnalyticsFilterParams {
@@ -158,6 +160,7 @@ export class MerchantAnalyticsService {
   private buildPaymentMatch(merchantId: string, range: DateRange, filters: AnalyticsFilterParams): any {
     const match: any = {
       merchantId: mongoose.isValidObjectId(merchantId) ? new mongoose.Types.ObjectId(merchantId) : merchantId,
+      environment: filters.environment || 'PRODUCTION',
       createdAt: { $gte: range.start, $lte: range.end }
     };
 
@@ -331,6 +334,7 @@ export class MerchantAnalyticsService {
     // 2. Evidence aggregate (excluding DUPLICATE evidence)
     const evidenceMatch: any = {
       merchantId: mongoose.isValidObjectId(merchantId) ? new mongoose.Types.ObjectId(merchantId) : merchantId,
+      environment: filters.environment || 'PRODUCTION',
       createdAt: { $gte: range.start, $lte: range.end },
       status: { $ne: EvidenceStatus.DUPLICATE }
     };
@@ -357,6 +361,7 @@ export class MerchantAnalyticsService {
     // 3. Reconciliation cases aggregate
     const reconMatch: any = {
       merchantId: mongoose.isValidObjectId(merchantId) ? new mongoose.Types.ObjectId(merchantId) : merchantId,
+      environment: filters.environment || 'PRODUCTION',
       createdAt: { $gte: range.start, $lte: range.end }
     };
     if (filters.bankAccountId && filters.bankAccountId !== 'ALL' && mongoose.isValidObjectId(filters.bankAccountId)) {
@@ -503,6 +508,7 @@ export class MerchantAnalyticsService {
     if (reportType === 'evidence') {
       const match: any = {
         merchantId: mongoose.isValidObjectId(merchantId) ? new mongoose.Types.ObjectId(merchantId) : merchantId,
+        environment: params.environment || 'PRODUCTION',
         createdAt: { $gte: range.start, $lte: range.end }
       };
       if (params.bankAccountId && params.bankAccountId !== 'ALL' && mongoose.isValidObjectId(params.bankAccountId)) {
@@ -545,6 +551,7 @@ export class MerchantAnalyticsService {
     if (reportType === 'reconciliation') {
       const match: any = {
         merchantId: mongoose.isValidObjectId(merchantId) ? new mongoose.Types.ObjectId(merchantId) : merchantId,
+        environment: params.environment || 'PRODUCTION',
         createdAt: { $gte: range.start, $lte: range.end }
       };
       if (params.bankAccountId && params.bankAccountId !== 'ALL' && mongoose.isValidObjectId(params.bankAccountId)) {

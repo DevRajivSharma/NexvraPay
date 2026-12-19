@@ -1,14 +1,23 @@
 import { Router, Request, Response } from 'express';
+import crypto from 'node:crypto';
 import {
   RegisterInputSchema,
   LoginInputSchema,
-  RefreshTokenSchema
+  RefreshTokenSchema,
+  VerifyEmailSchema,
+  ForgotPasswordSchema,
+  ResetPasswordSchema
 } from '@nexvrapay/validation';
-import { UserModel, MerchantModel, findMerchantByIdDefensive, findUserByIdDefensive } from '../../database/models.js';
+import { UserModel, MerchantModel, AuditLogModel, findMerchantByIdDefensive, findUserByIdDefensive } from '../../database/models.js';
 import { security } from '../../utils/security.js';
 import { ApiResponse, AuthResponse } from '@nexvrapay/api-contracts';
 import { authRateLimiter } from '../../middleware/rate-limiter.js';
 import { config } from '../../config/index.js';
+import { mailerService, buildVerificationEmail, buildPasswordResetEmail } from '../../utils/mailer.js';
+
+function hashOneTimeToken(rawToken: string): string {
+  return crypto.createHash('sha256').update(rawToken).digest('hex');
+}
 
 function extractCookie(req: Request, cookieName: string): string | undefined {
   const header = req.headers.cookie;
@@ -21,9 +30,12 @@ export interface IAuthRepository {
   findUserByEmail(email: string): Promise<any>;
   findUserById(userId: string): Promise<any>;
   findUserByRefreshTokenHash(hash: string): Promise<any>;
+  findUserByVerificationTokenHash?(hash: string): Promise<any>;
+  findUserByPasswordResetTokenHash?(hash: string): Promise<any>;
   createMerchant(data: any): Promise<any>;
   createUser(data: any): Promise<any>;
   updateUserRefreshToken(userId: string, tokenHash: string | null): Promise<void>;
+  updateUserFields?(userId: string, updates: any): Promise<void>;
   findMerchantById(merchantId: string): Promise<any>;
 }
 
@@ -40,6 +52,14 @@ export class MongoAuthRepository implements IAuthRepository {
     return UserModel.findOne({ refreshTokenHash: hash }).lean();
   }
 
+  async findUserByVerificationTokenHash(hash: string) {
+    return UserModel.findOne({ emailVerificationTokenHash: hash }).lean();
+  }
+
+  async findUserByPasswordResetTokenHash(hash: string) {
+    return UserModel.findOne({ passwordResetTokenHash: hash }).lean();
+  }
+
   async createMerchant(data: any) {
     return MerchantModel.create(data);
   }
@@ -53,6 +73,10 @@ export class MongoAuthRepository implements IAuthRepository {
       await UserModel.findByIdAndUpdate(userId, { refreshTokenHash: tokenHash });
     } catch {}
     await UserModel.updateOne({ _id: userId as any }, { refreshTokenHash: tokenHash });
+  }
+
+  async updateUserFields(userId: string, updates: any) {
+    await UserModel.updateOne({ _id: userId as any }, { $set: updates });
   }
 
   async findMerchantById(merchantId: string) {
@@ -76,17 +100,26 @@ export class AuthService {
       throw err;
     }
 
-    // Create Merchant
+    const hasUpi = Boolean(validated.upiVpa && validated.upiVpa.trim());
+    // Create Merchant (Live activation starts NOT_READY; Sandbox is immediately available)
     const merchant = await this.repo.createMerchant({
       name: validated.merchantName.trim(),
       email,
       upiConfig: {
-        vpa: validated.upiVpa.trim(),
+        vpa: hasUpi ? validated.upiVpa!.trim() : undefined,
         businessName: validated.merchantName.trim(),
-        isAcceptingPayments: true
+        isAcceptingPayments: hasUpi
+      },
+      liveActivation: {
+        status: 'NOT_READY'
       },
       status: 'ACTIVE'
     });
+
+    // Generate single-use email verification token (stored hashed only)
+    const rawVerificationToken = crypto.randomBytes(32).toString('hex');
+    const emailVerificationTokenHash = hashOneTimeToken(rawVerificationToken);
+    const emailVerificationExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
     // Hash password asynchronously & create User
     const passwordHash = await security.hashPassword(validated.password);
@@ -95,7 +128,10 @@ export class AuthService {
       passwordHash,
       merchantId: merchant._id,
       role: 'MERCHANT_ADMIN',
-      status: 'ACTIVE'
+      status: 'ACTIVE',
+      emailVerified: false,
+      emailVerificationTokenHash,
+      emailVerificationExpiresAt
     });
 
     // Generate tokens
@@ -108,22 +144,34 @@ export class AuthService {
     const { token: refreshToken, hash: refreshHash } = security.generateRefreshToken();
     await this.repo.updateUserRefreshToken(user._id.toString(), refreshHash);
 
+    // Best-effort verification email delivery (no-op if SMTP is not configured; never logs token)
+    if (mailerService.isConfigured()) {
+      const msg = buildVerificationEmail({
+        to: email,
+        merchantName: validated.merchantName.trim(),
+        token: rawVerificationToken,
+        dashboardUrl: config.MERCHANT_DASHBOARD_URL || config.FRONTEND_URL
+      });
+      await mailerService.sendMail({ to: email, ...msg }).catch(() => {});
+    }
+
     return {
       user: {
         id: user._id.toString(),
         email: user.email,
         merchantId: merchant._id.toString(),
-        role: user.role
-      },
+        role: user.role,
+        emailVerified: false
+      } as any,
       merchant: {
         id: merchant._id.toString(),
         name: merchant.name,
         email: merchant.email,
         upiConfig: {
-          vpa: merchant.upiConfig.vpa,
-          businessName: merchant.upiConfig.businessName,
-          mcc: merchant.upiConfig.mcc,
-          isAcceptingPayments: merchant.upiConfig.isAcceptingPayments ?? true
+          vpa: merchant.upiConfig?.vpa || '',
+          businessName: merchant.upiConfig?.businessName || merchant.name,
+          mcc: merchant.upiConfig?.mcc,
+          isAcceptingPayments: merchant.upiConfig?.isAcceptingPayments ?? false
         }
       },
       tokens: {
@@ -190,17 +238,18 @@ export class AuthService {
         id: user._id.toString(),
         email: user.email,
         merchantId: merchant._id.toString(),
-        role: user.role
-      },
+        role: user.role,
+        emailVerified: Boolean(user.emailVerified)
+      } as any,
       merchant: {
         id: merchant._id.toString(),
         name: merchant.name,
         email: merchant.email,
         upiConfig: {
-          vpa: merchant.upiConfig.vpa,
-          businessName: merchant.upiConfig.businessName,
-          mcc: merchant.upiConfig.mcc,
-          isAcceptingPayments: merchant.upiConfig.isAcceptingPayments ?? true
+          vpa: merchant.upiConfig?.vpa || '',
+          businessName: merchant.upiConfig?.businessName || merchant.name,
+          mcc: merchant.upiConfig?.mcc,
+          isAcceptingPayments: merchant.upiConfig?.isAcceptingPayments ?? false
         }
       },
       tokens: {
@@ -255,6 +304,180 @@ export class AuthService {
 
   async logout(userId: string) {
     await this.repo.updateUserRefreshToken(userId, null);
+  }
+
+  async verifyEmail(rawToken: string): Promise<{ verified: boolean; email: string }> {
+    const validated = VerifyEmailSchema.parse({ token: rawToken });
+    const hash = hashOneTimeToken(validated.token);
+    const user = this.repo.findUserByVerificationTokenHash
+      ? await this.repo.findUserByVerificationTokenHash(hash)
+      : null;
+
+    if (!user) {
+      const err: any = new Error('Invalid or already used email verification token');
+      err.code = 'INVALID_VERIFICATION_TOKEN';
+      err.statusCode = 400;
+      throw err;
+    }
+
+    if (user.emailVerificationExpiresAt && new Date(user.emailVerificationExpiresAt) < new Date()) {
+      const err: any = new Error('Email verification token has expired. Request a new verification link.');
+      err.code = 'VERIFICATION_TOKEN_EXPIRED';
+      err.statusCode = 400;
+      throw err;
+    }
+
+    if (this.repo.updateUserFields) {
+      await this.repo.updateUserFields(user._id.toString(), {
+        emailVerified: true,
+        emailVerifiedAt: new Date(),
+        emailVerificationTokenHash: null,
+        emailVerificationExpiresAt: null
+      });
+    }
+
+    await AuditLogModel.create({
+      merchantId: user.merchantId,
+      userId: user._id,
+      action: 'EMAIL_VERIFIED',
+      resource: 'users',
+      resourceId: user._id.toString()
+    }).catch(() => {});
+
+    return { verified: true, email: user.email };
+  }
+
+  async resendVerification(emailInput: string): Promise<{ sent: boolean; deliveryConfigured: boolean; message: string; devToken?: string }> {
+    const normalized = String(emailInput || '').toLowerCase().trim();
+    const user = normalized ? await this.repo.findUserByEmail(normalized) : null;
+
+    const genericMessage = 'If an unverified account matches this email, a verification token has been prepared.';
+    if (!user || user.emailVerified === true || user.status === 'SUSPENDED') {
+      return { sent: false, deliveryConfigured: false, message: genericMessage };
+    }
+
+    const rawToken = crypto.randomBytes(32).toString('hex');
+    const hash = hashOneTimeToken(rawToken);
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+
+    if (this.repo.updateUserFields) {
+      await this.repo.updateUserFields(user._id.toString(), {
+        emailVerificationTokenHash: hash,
+        emailVerificationExpiresAt: expiresAt
+      });
+    }
+
+    let sendRes: { sent: boolean; configured: boolean; reason?: string } = { sent: false, configured: false, reason: 'SMTP not configured' };
+    if (mailerService.isConfigured()) {
+      const msg = buildVerificationEmail({
+        to: user.email,
+        merchantName: user.email,
+        token: rawToken,
+        dashboardUrl: config.MERCHANT_DASHBOARD_URL || config.FRONTEND_URL
+      });
+      sendRes = await mailerService.sendMail({ to: user.email, ...msg });
+    }
+
+    return {
+      sent: sendRes.sent,
+      deliveryConfigured: sendRes.configured,
+      message: sendRes.sent
+        ? genericMessage
+        : sendRes.configured
+          ? 'Unable to deliver verification email right now. Please try again later.'
+          : 'Outbound SMTP email delivery is not configured on this environment.',
+      ...(config.NODE_ENV !== 'production' ? { devToken: rawToken } : {})
+    };
+  }
+
+  async requestPasswordReset(rawEmail: string): Promise<{ accepted: boolean; deliveryConfigured: boolean; message: string; devToken?: string }> {
+    const validated = ForgotPasswordSchema.parse({ email: rawEmail });
+    const email = validated.email.toLowerCase().trim();
+    const user = await this.repo.findUserByEmail(email);
+
+    const genericMessage = 'If an account with that email exists, password recovery instructions have been prepared.';
+    if (!user || user.status === 'SUSPENDED') {
+      return { accepted: true, deliveryConfigured: false, message: genericMessage };
+    }
+
+    const rawToken = crypto.randomBytes(32).toString('hex');
+    const hash = hashOneTimeToken(rawToken);
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+
+    if (this.repo.updateUserFields) {
+      await this.repo.updateUserFields(user._id.toString(), {
+        passwordResetTokenHash: hash,
+        passwordResetExpiresAt: expiresAt
+      });
+    }
+
+    await AuditLogModel.create({
+      merchantId: user.merchantId,
+      userId: user._id,
+      action: 'PASSWORD_RESET_REQUESTED',
+      resource: 'users',
+      resourceId: user._id.toString()
+    }).catch(() => {});
+
+    let deliveryConfigured = false;
+    if (mailerService.isConfigured()) {
+      deliveryConfigured = true;
+      const msg = buildPasswordResetEmail({
+        to: user.email,
+        token: rawToken,
+        dashboardUrl: config.MERCHANT_DASHBOARD_URL || config.FRONTEND_URL
+      });
+      await mailerService.sendMail({ to: user.email, ...msg }).catch(() => {});
+    }
+
+    return {
+      accepted: true,
+      deliveryConfigured,
+      message: genericMessage,
+      ...(config.NODE_ENV !== 'production' ? { devToken: rawToken } : {})
+    };
+  }
+
+  async resetPassword(rawToken: string, newPassword: string): Promise<{ reset: boolean }> {
+    const validated = ResetPasswordSchema.parse({ token: rawToken, newPassword });
+    const hash = hashOneTimeToken(validated.token);
+    const user = this.repo.findUserByPasswordResetTokenHash
+      ? await this.repo.findUserByPasswordResetTokenHash(hash)
+      : null;
+
+    if (!user) {
+      const err: any = new Error('Invalid or already used password reset token');
+      err.code = 'INVALID_RESET_TOKEN';
+      err.statusCode = 400;
+      throw err;
+    }
+
+    if (user.passwordResetExpiresAt && new Date(user.passwordResetExpiresAt) < new Date()) {
+      const err: any = new Error('Password reset token has expired');
+      err.code = 'RESET_TOKEN_EXPIRED';
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const newPasswordHash = await security.hashPassword(validated.newPassword);
+    if (this.repo.updateUserFields) {
+      await this.repo.updateUserFields(user._id.toString(), {
+        passwordHash: newPasswordHash,
+        passwordResetTokenHash: null,
+        passwordResetExpiresAt: null,
+        refreshTokenHash: null
+      });
+    }
+
+    await AuditLogModel.create({
+      merchantId: user.merchantId,
+      userId: user._id,
+      action: 'PASSWORD_RESET_COMPLETED',
+      resource: 'users',
+      resourceId: user._id.toString()
+    }).catch(() => {});
+
+    return { reset: true };
   }
 }
 
@@ -433,6 +656,58 @@ router.post('/logout', async (req: Request, res: Response, next) => {
       meta: { timestamp: new Date().toISOString() }
     };
     res.json(response);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/verify-email', authRateLimiter, async (req: Request, res: Response, next) => {
+  try {
+    const result = await authService.verifyEmail(req.body?.token);
+    res.json({
+      success: true,
+      data: result,
+      meta: { timestamp: new Date().toISOString() }
+    } satisfies ApiResponse);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/resend-verification', authRateLimiter, async (req: Request, res: Response, next) => {
+  try {
+    const result = await authService.resendVerification(req.body?.email);
+    res.json({
+      success: true,
+      data: result,
+      meta: { timestamp: new Date().toISOString() }
+    } satisfies ApiResponse);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/forgot-password', authRateLimiter, async (req: Request, res: Response, next) => {
+  try {
+    const result = await authService.requestPasswordReset(req.body?.email);
+    res.json({
+      success: true,
+      data: result,
+      meta: { timestamp: new Date().toISOString() }
+    } satisfies ApiResponse);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/reset-password', authRateLimiter, async (req: Request, res: Response, next) => {
+  try {
+    const result = await authService.resetPassword(req.body?.token, req.body?.newPassword);
+    res.json({
+      success: true,
+      data: result,
+      meta: { timestamp: new Date().toISOString() }
+    } satisfies ApiResponse);
   } catch (err) {
     next(err);
   }

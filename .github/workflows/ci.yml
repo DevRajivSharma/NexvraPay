@@ -32,3 +32,10 @@ jobs:
 
       - name: Build Monorepo Workspaces
         run: npm run build
+
+      - name: Build & Pack-Check Standalone SDK
+        run: |
+          npm run typecheck --workspace=nexvrapay
+          npm test --workspace=nexvrapay
+          npm run build --workspace=nexvrapay
+          npm pack --dry-run --workspace=nexvrapay

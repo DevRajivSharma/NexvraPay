@@ -1,6 +1,6 @@
 import { Router, Response } from 'express';
 import mongoose from 'mongoose';
-import { requireAuth, AuthenticatedRequest } from '../../middleware/auth.js';
+import { requireAuth, requireMerchantSession, AuthenticatedRequest } from '../../middleware/auth.js';
 import {
   CreateTemplateSchema,
   UpdateTemplateSchema,
@@ -15,8 +15,8 @@ export * from './template-manager.js';
 
 const router = Router();
 
-// All template endpoints require merchant authentication
-router.use(requireAuth);
+// All template endpoints require authenticated merchant dashboard session
+router.use(requireAuth, requireMerchantSession);
 
 /**
  * GET /v1/templates - List templates for authenticated merchant

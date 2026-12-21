@@ -16,7 +16,7 @@ Official Nexvra Pay Node.js SDK for UPI payment collection, hosted checkout, pay
 ## 2. Installation
 
 ```bash
-npm install nexvrapay
+npm install nexvrapay@beta
 ```
 
 ## 3. API Credentials & Environments
@@ -66,9 +66,9 @@ const created = await nexvra.payments.create({
   description: 'Pro Plan Subscription',
 });
 
-// Redirect customer to hosted checkout:
-// https://checkout.nexvrapay.online/${created.payment.checkoutReference}
-console.log(created.checkoutUrl);
+// Resolve the API's checkout path against the hosted checkout origin.
+const checkoutUrl = new URL(created.checkoutUrl, 'https://checkout.nexvrapay.online').href;
+console.log(checkoutUrl);
 
 // Retrieve Payment (requires payments:read)
 const details = await nexvra.payments.get(created.payment.id);

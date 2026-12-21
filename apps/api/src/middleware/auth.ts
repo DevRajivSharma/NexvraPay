@@ -285,6 +285,31 @@ export async function requireAuth(
       return;
     }
 
+    // Enforce email verification for newly registered merchant accounts (emailVerificationRequired === true).
+    // Legacy accounts (undefined/false) remain unaffected so existing merchants are not locked out.
+    if (
+      user.role !== 'SYSTEM_ADMIN' &&
+      user.emailVerificationRequired === true &&
+      user.emailVerified !== true
+    ) {
+      const path = `${req.baseUrl}${req.path}`.toLowerCase().replace(/\/$/, '');
+      const isExempt = req.method === 'GET' || req.method === 'HEAD'
+        ? /^(?:\/api)?\/v1\/auth\/me$/.test(path)
+        : req.method === 'POST' && /^(?:\/api)?\/v1\/auth\/resend-verification\/me$/.test(path);
+
+      if (!isExempt) {
+        res.status(403).json({
+          success: false,
+          error: {
+            code: 'EMAIL_VERIFICATION_REQUIRED',
+            message: 'Please verify your email address before accessing dashboard or API features.'
+          },
+          meta: { timestamp: new Date().toISOString() }
+        });
+        return;
+      }
+    }
+
     // Bind authenticated context
     req.authType = 'JWT';
     req.user = {

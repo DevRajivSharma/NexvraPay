@@ -48,6 +48,19 @@ function createMockAuthRepo(): IAuthRepository & { users: any[]; merchants: any[
       const u = users.find((x) => x._id.toString() === userId);
       if (u) Object.assign(u, updates);
     },
+    async claimVerificationSend(userId, now, leaseUntil) {
+      const u = users.find((x) => x._id.toString() === userId);
+      if (!u || u.emailVerified || u.emailVerificationSendLeaseUntil > now) return false;
+      if (u.emailVerificationLastSentAt > new Date(now.getTime() - 60_000)) return false;
+      u.emailVerificationSendLeaseUntil = leaseUntil;
+      return true;
+    },
+    async completeVerificationSend(userId, leaseUntil, token) {
+      const u = users.find((x) => x._id.toString() === userId);
+      if (!u || u.emailVerificationSendLeaseUntil !== leaseUntil || (token && u.emailVerified)) return false;
+      Object.assign(u, token, { emailVerificationSendLeaseUntil: null });
+      return true;
+    },
     async findMerchantById(merchantId: string) {
       return merchants.find((m) => m._id.toString() === merchantId) || null;
     }

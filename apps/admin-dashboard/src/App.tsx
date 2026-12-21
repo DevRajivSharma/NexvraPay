@@ -1,5 +1,14 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { NonCustodialDisclosureBanner, StatusBadge, BrandLogo, APP_URLS } from '@nexvrapay/ui';
+import {
+  NonCustodialDisclosureBanner,
+  StatusBadge,
+  BrandLogo,
+  APP_URLS,
+  AppShell,
+  Icons,
+  NexvraThemeMode,
+  SidebarNavGroup
+} from '@nexvrapay/ui';
 import { PaymentStatus } from '@nexvrapay/shared-types';
 import {
   PlatformOverviewMetricsDto,
@@ -47,6 +56,16 @@ export default function App() {
 
   // Navigation State
   const [activeTab, setActiveTab] = useState<'overview' | 'merchants' | 'transactions' | 'reconciliation' | 'monitoring' | 'config' | 'audit'>('overview');
+  const [themeMode, setThemeMode] = useState<NexvraThemeMode>(() =>
+    localStorage.getItem('nexvra_admin_theme') === 'dark' ? 'dark' : 'light'
+  );
+  const toggleThemeMode = () => {
+    setThemeMode((prev) => {
+      const next = prev === 'dark' ? 'light' : 'dark';
+      localStorage.setItem('nexvra_admin_theme', next);
+      return next;
+    });
+  };
 
   // Overview Data
   const [metrics, setMetrics] = useState<PlatformOverviewMetricsDto | null>(null);
@@ -576,8 +595,145 @@ export default function App() {
   // --------------------------------------------------------------------------
   // MAIN ADMIN CONSOLE LAYOUT
   // --------------------------------------------------------------------------
+  const adminTabLabels: Record<string, string> = {
+    overview: 'Platform Overview',
+    merchants: 'Merchants & Live Activation',
+    transactions: 'Transactions',
+    reconciliation: 'Reconciliation',
+    monitoring: 'Devices & Integrations',
+    config: 'Platform Settings',
+    audit: 'Audit Logs'
+  };
+
+  const adminNavGroups: SidebarNavGroup[] = [
+    {
+      title: 'Platform',
+      items: [
+        { id: 'overview', label: 'Overview', icon: Icons.analytics },
+        { id: 'merchants', label: 'Merchants & Activation', icon: Icons.shield },
+        { id: 'transactions', label: 'Transactions', icon: Icons.payments },
+        { id: 'reconciliation', label: 'Reconciliation', icon: Icons.scale }
+      ]
+    },
+    {
+      title: 'Operations',
+      items: [
+        { id: 'monitoring', label: 'Devices & Integrations', icon: Icons.phone }
+      ]
+    },
+    {
+      title: 'Administration',
+      items: [
+        { id: 'audit', label: 'Audit Logs', icon: Icons.fileText },
+        { id: 'config', label: 'Platform Settings', icon: Icons.key }
+      ]
+    }
+  ];
+
   return (
-    <div style={{ minHeight: '100vh', background: '#F8FAFC', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
+    <AppShell
+      brandSubtitle="Admin"
+      identityName={session.user.email}
+      identitySubtext="System Administrator"
+      groups={adminNavGroups}
+      activeId={activeTab}
+      onSelect={(id) => setActiveTab(id as any)}
+      theme={themeMode}
+      onToggleTheme={toggleThemeMode}
+      headerLeft={
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
+          <span style={{ color: '#64748B' }}>Admin Console</span>
+          <span style={{ color: '#CBD5E1' }}>/</span>
+          <strong style={{ color: themeMode === 'dark' ? '#F8FAFC' : '#0F172A' }}>
+            {adminTabLabels[activeTab] || 'Overview'}
+          </strong>
+        </div>
+      }
+      headerRight={
+        <>
+          <span style={{ fontSize: 12, color: themeMode === 'dark' ? '#CBD5E1' : '#475569' }}>
+            {session.user.email}
+          </span>
+          <button
+            type="button"
+            onClick={handleLogout}
+            style={{
+              padding: '6px 12px',
+              background: themeMode === 'dark' ? '#162238' : '#FFFFFF',
+              color: themeMode === 'dark' ? '#F8FAFC' : '#334155',
+              border: `1px solid ${themeMode === 'dark' ? '#334155' : '#CBD5E1'}`,
+              borderRadius: 6,
+              fontSize: 12,
+              fontWeight: 600,
+              cursor: 'pointer'
+            }}
+          >
+            Sign Out
+          </button>
+        </>
+      }
+      footer={<NonCustodialDisclosureBanner />}
+    >
+      <style>{`
+        [data-nexvra-theme="dark"] main div[style*="background: #FFFFFF"],
+        [data-nexvra-theme="dark"] main div[style*="background: rgb(255, 255, 255)"],
+        [data-nexvra-theme="dark"] main div[style*="background: #fff"],
+        [data-nexvra-theme="dark"] main div[style*="background: white"] {
+          background-color: #111A2E !important;
+          border-color: #1E293B !important;
+          color: #E2E8F0 !important;
+        }
+        [data-nexvra-theme="dark"] main div[style*="background: #F9FAFB"],
+        [data-nexvra-theme="dark"] main div[style*="background: #F8FAFC"],
+        [data-nexvra-theme="dark"] main div[style*="background: #F3F4F6"] {
+          background-color: #162238 !important;
+          border-color: #1E293B !important;
+          color: #E2E8F0 !important;
+        }
+        [data-nexvra-theme="dark"] main div[style*="background: #FFFBEB"],
+        [data-nexvra-theme="dark"] main div[style*="background: #FEF3C7"] {
+          background-color: rgba(217, 119, 6, 0.16) !important;
+          border-color: rgba(251, 191, 36, 0.35) !important;
+          color: #FDE68A !important;
+        }
+        [data-nexvra-theme="dark"] main div[style*="background: #EFF6FF"],
+        [data-nexvra-theme="dark"] main div[style*="background: #EEF2FF"],
+        [data-nexvra-theme="dark"] main div[style*="background: #DBEAFE"] {
+          background-color: rgba(37, 99, 235, 0.16) !important;
+          border-color: rgba(96, 165, 250, 0.35) !important;
+          color: #BFDBFE !important;
+        }
+        [data-nexvra-theme="dark"] main div[style*="background: #ECFDF5"],
+        [data-nexvra-theme="dark"] main div[style*="background: #D1FAE5"] {
+          background-color: rgba(22, 163, 74, 0.16) !important;
+          border-color: rgba(74, 222, 128, 0.35) !important;
+          color: #BBF7D0 !important;
+        }
+        [data-nexvra-theme="dark"] main div[style*="color: #111827"],
+        [data-nexvra-theme="dark"] main div[style*="color: rgb(17, 24, 39)"] {
+          color: #F8FAFC !important;
+        }
+        [data-nexvra-theme="dark"] main div[style*="color: #6B7280"],
+        [data-nexvra-theme="dark"] main span[style*="color: #6B7280"],
+        [data-nexvra-theme="dark"] main span[style*="color: #4B5563"] {
+          color: #94A3B8 !important;
+        }
+        [data-nexvra-theme="dark"] main table td {
+          color: #E2E8F0 !important;
+        }
+        main {
+          overflow-x: hidden;
+        }
+        main table {
+          display: block;
+          overflow-x: auto;
+          max-width: 100%;
+          -webkit-overflow-scrolling: touch;
+        }
+        @media (min-width: 1100px) {
+          main table { display: table; }
+        }
+      `}</style>
       {/* Toast Notification */}
       {toastMessage && (
         <div style={{ position: 'fixed', bottom: '24px', right: '24px', background: '#111827', color: '#FFFFFF', padding: '12px 20px', borderRadius: '8px', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)', fontSize: '13px', zIndex: 9999, fontWeight: 500 }}>
@@ -585,69 +741,7 @@ export default function App() {
         </div>
       )}
 
-      {/* Top Platform Bar */}
-      <header style={{ background: '#0F172A', color: '#FFFFFF', borderBottom: '1px solid #1E293B', padding: '0 24px' }}>
-        <div style={{ maxWidth: '1400px', margin: '0 auto', height: '64px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <div style={{ fontWeight: 800, fontSize: '18px', letterSpacing: '-0.02em', display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <BrandLogo variant="combined" size="sm" theme="dark" />
-              <span style={{ fontSize: '12px', fontWeight: 600, background: '#312E81', color: '#C7D2FE', padding: '2px 8px', borderRadius: '4px' }}>
-                SYSTEM ADMIN
-              </span>
-            </div>
-            <span style={{ color: '#475569', fontSize: '14px' }}>|</span>
-            <span style={{ color: '#94A3B8', fontSize: '13px' }}>Operations & Evidence Verification Console</span>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <span style={{ fontSize: '12px', color: '#94A3B8', background: '#1E293B', padding: '4px 10px', borderRadius: '6px' }}>
-              {session.user.email}
-            </span>
-            <button
-              onClick={handleLogout}
-              style={{ padding: '6px 12px', background: '#334155', color: '#F1F5F9', border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
-            >
-              Sign Out
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* Navigation Sub-header */}
-      <div style={{ background: '#FFFFFF', borderBottom: '1px solid #E2E8F0', padding: '0 24px' }}>
-        <div style={{ maxWidth: '1400px', margin: '0 auto', display: 'flex', gap: '4px', overflowX: 'auto' }}>
-          {[
-            { id: 'overview', label: 'Platform Overview' },
-            { id: 'merchants', label: 'Merchant Directory' },
-            { id: 'transactions', label: 'Transaction Explorer' },
-            { id: 'reconciliation', label: 'Reconciliation Cases' },
-            { id: 'monitoring', label: 'Devices & Integrations' },
-            { id: 'config', label: 'Platform Config' },
-            { id: 'audit', label: 'Audit Logs' }
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id as any)}
-              style={{
-                padding: '14px 18px',
-                border: 'none',
-                background: 'none',
-                fontWeight: activeTab === tab.id ? 700 : 500,
-                fontSize: '13px',
-                color: activeTab === tab.id ? '#4F46E5' : '#64748B',
-                borderBottom: activeTab === tab.id ? '2px solid #4F46E5' : '2px solid transparent',
-                cursor: 'pointer',
-                whiteSpace: 'nowrap'
-              }}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Main Container */}
-      <main style={{ maxWidth: '1400px', margin: '0 auto', padding: '24px' }}>
+      <div>
         {/* TAB 1: PLATFORM OVERVIEW */}
         {activeTab === 'overview' && (
           <div>
@@ -1802,10 +1896,7 @@ export default function App() {
           </div>
         )}
 
-        <div style={{ marginTop: '40px' }}>
-          <NonCustodialDisclosureBanner />
-        </div>
-      </main>
-    </div>
+      </div>
+    </AppShell>
   );
 }

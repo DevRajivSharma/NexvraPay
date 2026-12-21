@@ -1,10 +1,12 @@
 services:
   - type: web
     name: nexvrapay-api
-    env: node
+    runtime: node
     plan: free
+    branch: Master
     buildCommand: npm ci --include=dev && npm run build --workspace=@nexvrapay/api
     startCommand: node apps/api/dist/server.js
+    healthCheckPath: /health/ready
     envVars:
       - key: NODE_VERSION
         value: 22.13.0
@@ -14,6 +16,14 @@ services:
         value: production
       - key: PORT
         value: 10000
+      - key: API_BASE_URL
+        value: https://api.nexvrapay.online
+      - key: MERCHANT_DASHBOARD_URL
+        value: https://app.nexvrapay.online
+      - key: FRONTEND_URL
+        value: https://app.nexvrapay.online
+      - key: HOSTED_CHECKOUT_URL
+        value: https://checkout.nexvrapay.online
       - key: MONGODB_URI
         sync: false
       - key: JWT_ACCESS_SECRET
@@ -26,5 +36,15 @@ services:
         sync: false
       - key: SCHEDULER_SHARED_SECRET
         sync: false
+      - key: ADMIN_BOOTSTRAP_SECRET
+        sync: false
       - key: ALLOWED_CORS_ORIGINS
         sync: false
+      - key: EMAIL_PROVIDER
+        value: http
+      - key: EMAIL_API_URL
+        value: https://mailapi-ashy.vercel.app
+      - key: EMAIL_API_KEY
+        sync: false
+      - key: EMAIL_API_TIMEOUT_MS
+        value: "15000"

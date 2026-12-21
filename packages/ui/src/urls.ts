@@ -35,6 +35,16 @@ function isLocalHostname(hostname: string): boolean {
   return lower === 'localhost' || lower === '127.0.0.1' || lower.endsWith('.local');
 }
 
+function isLegacyObsoleteHostname(hostname: string): boolean {
+  const lower = hostname.toLowerCase();
+  return (
+    lower === 'rgsledger.rajivsharma.online' ||
+    lower.endsWith('.rgsledger.rajivsharma.online') ||
+    lower.endsWith('.rajivsharma.online') ||
+    lower === 'rajivsharma.online'
+  );
+}
+
 /**
  * Normalizes an API base URL by trimming whitespace, trailing slashes,
  * and an accidental `/api/v1` or `/v1` suffix so callers can append `/api/v1/...` once.
@@ -74,6 +84,7 @@ function validateUrlOverride(
     if (isProd) {
       if (parsed.protocol !== 'https:') return undefined;
       if (isLocalHostname(parsed.hostname)) return undefined;
+      if (isLegacyObsoleteHostname(parsed.hostname)) return undefined;
     } else if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
       return undefined;
     }
@@ -122,10 +133,13 @@ export function detectProductionEnvironment(): boolean {
 export function resolveAppUrls(options?: {
   env?: Record<string, string | undefined>;
   isProd?: boolean;
+  mode?: string;
 }): AppUrls {
   const isProd = options?.isProd ?? detectProductionEnvironment();
   const env = options?.env ?? readBuildTimeEnv();
   const defaults = isProd ? PRODUCTION_URLS : DEVELOPMENT_URLS;
+  const mode = options?.mode ?? (import.meta as ImportMeta & { env?: { MODE?: string } }).env?.MODE;
+  const isProductionBuild = isProd && mode === 'production';
 
   return {
     website: validateUrlOverride(env.VITE_WEBSITE_URL, isProd) ?? defaults.website,
@@ -137,7 +151,9 @@ export function resolveAppUrls(options?: {
       validateUrlOverride(env.VITE_ADMIN_DASHBOARD_URL, isProd) ?? defaults.adminDashboard,
     developerPortal:
       validateUrlOverride(env.VITE_DEVELOPER_PORTAL_URL, isProd) ?? defaults.developerPortal,
-    api: validateUrlOverride(env.VITE_API_URL, isProd, true) ?? defaults.api,
+    api: isProductionBuild
+      ? PRODUCTION_URLS.api
+      : validateUrlOverride(env.VITE_API_URL, isProd, true) ?? defaults.api,
   };
 }
 

@@ -284,6 +284,12 @@ export class MailerService {
   ): Promise<EmailSendResult> {
     const cfg = getHttpEmailConfig(env);
     if (!cfg) {
+      console.warn(
+        JSON.stringify({
+          event: 'email_delivery_unconfigured',
+          provider: 'http'
+        })
+      );
       return {
         sent: false,
         configured: false,
@@ -321,6 +327,13 @@ export class MailerService {
       });
 
       if (!response.ok) {
+        console.warn(
+          JSON.stringify({
+            event: 'email_delivery_failed',
+            provider: 'http',
+            statusCode: response.status
+          })
+        );
         return {
           sent: false,
           configured: true,
@@ -332,6 +345,13 @@ export class MailerService {
       try {
         data = await response.json();
       } catch {
+        console.warn(
+          JSON.stringify({
+            event: 'email_delivery_failed',
+            provider: 'http',
+            reason: 'malformed_json'
+          })
+        );
         return {
           sent: false,
           configured: true,
@@ -340,12 +360,27 @@ export class MailerService {
       }
 
       if (!data || data.success !== true) {
+        console.warn(
+          JSON.stringify({
+            event: 'email_delivery_failed',
+            provider: 'http',
+            reason: 'provider_reported_unsuccessful'
+          })
+        );
         return {
           sent: false,
           configured: true,
           reason: 'Email API reported unsuccessful delivery.'
         };
       }
+
+      console.log(
+        JSON.stringify({
+          event: 'email_delivery_accepted',
+          provider: 'http',
+          messageId: typeof data.messageId === 'string' ? data.messageId : null
+        })
+      );
 
       return {
         sent: true,
@@ -354,12 +389,26 @@ export class MailerService {
       };
     } catch (err: any) {
       if (err?.name === 'AbortError') {
+        console.warn(
+          JSON.stringify({
+            event: 'email_delivery_failed',
+            provider: 'http',
+            reason: 'timeout'
+          })
+        );
         return {
           sent: false,
           configured: true,
           reason: 'Email API request timed out.'
         };
       }
+      console.warn(
+        JSON.stringify({
+          event: 'email_delivery_failed',
+          provider: 'http',
+          reason: 'network_or_redirect_error'
+        })
+      );
       return {
         sent: false,
         configured: true,

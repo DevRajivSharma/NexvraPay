@@ -245,7 +245,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
                 Developer Portal ↗
               </a>
               <a
-                href={`${APP_URLS.api}/openapi.json`}
+                href={`${APP_URLS.api}/api/v1/openapi.json`}
                 target="_blank"
                 rel="noopener noreferrer"
                 style={{

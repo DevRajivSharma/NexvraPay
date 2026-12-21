@@ -35,7 +35,7 @@ Small businesses, SaaS products, and independent merchants in India often want t
 - **Hosted Checkout & Payment Links**: Customer-facing checkout sessions (`https://checkout.nexvrapay.online`) and reusable/single-use payment links.
 - **Merchant Dashboard**: Portal (`https://app.nexvrapay.online`) for UPI VPA management, payment tracking, device pairing, bank templates, and API keys.
 - **Admin Console**: Platform administration (`https://admin.nexvrapay.online`) for merchant approvals, suspension controls, and system health.
-- **Developer Portal & Node.js SDK**: Interactive API explorer, OpenAPI 3.1/3.0.3 spec, and `@nexvrapay/sdk` (`NexvraPayClient`).
+- **Developer Portal & Node.js SDK**: Interactive API explorer, OpenAPI specifications, and the `nexvrapay` Node.js package.
 - **Durable Webhooks**: HMAC-SHA256 signed webhook deliveries with transactional outbox and exponential backoff retries.
 
 ---
@@ -51,7 +51,7 @@ flowchart TD
     Gmail -->|OAuth Sync| API["NexvraPay Express API (api.nexvrapay.online)"]
     Android -->|Encrypted Offline Queue + HTTPS Sync| API
     API -->|ACID Transactions & Outbox| MongoDB["MongoDB Atlas"]
-    Scheduler["Cloudflare Worker Cron"] -->|POST /api/v1/background-jobs/dispatch| API
+    API -->|In-process background worker| Jobs["Scheduled sweeps and webhook retries"]
     API -->|HMAC-SHA256 Webhooks| MerchantServer["Merchant Backend"]
     Merchant["Merchant"] -->|Manage & Pair| Dashboard["Merchant Dashboard (app.nexvrapay.online)"]
 ```
@@ -67,7 +67,7 @@ flowchart TD
 | **Frontends** | React 18+, Vite, TypeScript, Tailwind CSS |
 | **Mobile Companion** | React Native, Expo 52+, TypeScript, Android Kotlin (`NotificationListenerService`, Room SQLite, WorkManager) |
 | **Database** | MongoDB Atlas (replica set for multi-document ACID transactions & transactional outbox) |
-| **Hosting & CI** | Vercel (Frontends), Render (Express API), Cloudflare Workers (Cron Scheduler), GitHub Actions (CI) |
+| **Hosting & CI** | Vercel (frontends), Render (Express API and scheduler), GitHub Actions (CI) |
 
 ---
 
@@ -89,9 +89,9 @@ NexvraPay/
     validation/           # @nexvrapay/validation
     ui/                   # @nexvrapay/ui
     upi-adapter/          # @nexvrapay/upi-adapter
-    sdk/                  # @nexvrapay/sdk
+    sdk/                  # nexvrapay
   infrastructure/
-    scheduler/            # Cloudflare Worker cron dispatcher
+    scheduler/            # Legacy scheduler source
     docker/               # Production Dockerfiles
     deployment/           # Render & deployment manifests
     scripts/              # DB & environment verification utilities
@@ -168,7 +168,7 @@ All environment variables are validated at API startup via Zod (`packages/valida
 ## Merchant API & Webhook Integration
 
 - **Authentication**: Dual headers `X-API-Key` (`rgs_live_...` / `rgs_test_...`) and `X-API-Secret` (`rgs_sec_live_...` / `rgs_sec_test_...`).
-- **SDK**: Use `@nexvrapay/sdk` (`NexvraPayClient`).
+- **SDK**: Use `nexvrapay` (`NexvraPay`).
 - **Webhooks**: Verify `X-NexvraPay-Signature` / webhook HMAC-SHA256 signatures using `NexvraPayClient.verifyWebhookSignature(rawBody, signatureHeader, secret)`.
 
 ---
@@ -195,7 +195,7 @@ All environment variables are validated at API startup via Zod (`packages/valida
 
 - **Frontends**: Vercel (custom domains `nexvrapay.online`, `app.nexvrapay.online`, `admin.nexvrapay.online`, `checkout.nexvrapay.online`, `docs.nexvrapay.online`).
 - **Backend API**: Render (`infrastructure/deployment/render.yaml`).
-- **Cron Scheduler**: Cloudflare Worker (`infrastructure/scheduler/wrangler.toml`).
+- **Scheduler**: The Render API process runs scheduled sweeps and webhook retries. See [deployment and hosted Sandbox checks](docs/DEPLOYMENT_ARCHITECTURE.md).
 - See [`DOMAIN_MIGRATION.md`](DOMAIN_MIGRATION.md) and [`ENVIRONMENT_MIGRATION.md`](ENVIRONMENT_MIGRATION.md) for the full production cutover and rollback checklist.
 
 ---

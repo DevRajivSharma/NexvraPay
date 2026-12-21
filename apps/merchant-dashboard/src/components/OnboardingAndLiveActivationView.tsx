@@ -1,6 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { MerchantOnboardingStatusDto } from '@nexvrapay/api-contracts';
-import { NonCustodialDisclosureBanner } from '@nexvrapay/ui';
+import {
+  Alert,
+  Button,
+  Card,
+  FormField,
+  PageHeader,
+  SectionHeader
+} from '@nexvrapay/ui';
 
 interface OnboardingAndLiveActivationViewProps {
   apiBase: string;
@@ -14,6 +21,39 @@ interface OnboardingAndLiveActivationViewProps {
   onNotify: (type: 'success' | 'error', message: string) => void;
 }
 
+type WizardStepId =
+  | 'email-verify'
+  | 'business'
+  | 'upi'
+  | 'email-integration'
+  | 'android'
+  | 'templates'
+  | 'live-verify'
+  | 'admin-approval';
+
+interface WizardStepDef {
+  id: WizardStepId;
+  number: number;
+  title: string;
+  shortTitle: string;
+  description: string;
+  completed: boolean;
+  blocked: boolean;
+}
+
+const STORAGE_KEY = 'nexvra_onboarding_step';
+
+const inputStyle: React.CSSProperties = {
+  width: '100%',
+  padding: '9px 12px',
+  borderRadius: 7,
+  border: '1px solid var(--nexvra-border-strong, #CBD5E1)',
+  background: 'var(--nexvra-surface, #FFFFFF)',
+  color: 'var(--nexvra-text, #0F172A)',
+  fontSize: 13,
+  boxSizing: 'border-box'
+};
+
 export const OnboardingAndLiveActivationView: React.FC<OnboardingAndLiveActivationViewProps> = ({
   apiBase,
   authFetch,
@@ -25,8 +65,6 @@ export const OnboardingAndLiveActivationView: React.FC<OnboardingAndLiveActivati
   onSwitchToSandbox,
   onNotify
 }) => {
-  const [subSection, setSubSection] = useState<'checklist' | 'profile' | 'sandbox-sdk' | 'verification' | 'live-activation'>('checklist');
-
   // Business profile state (self-declared non-KYC fields)
   const [businessName, setBusinessName] = useState(merchantProfile?.name || '');
   const [contactName, setContactName] = useState(merchantProfile?.businessProfile?.contactName || '');
@@ -41,6 +79,7 @@ export const OnboardingAndLiveActivationView: React.FC<OnboardingAndLiveActivati
   const [verificationToken, setVerificationToken] = useState('');
   const [verifyingEmail, setVerifyingEmail] = useState(false);
   const [resendingVerification, setResendingVerification] = useState(false);
+  const [resendFeedback, setResendFeedback] = useState<{ variant: 'success' | 'warning' | 'error'; text: string } | null>(null);
 
   // Live workflow verification state
   const [verifyAmountPaise, setVerifyAmountPaise] = useState(100);
@@ -50,9 +89,7 @@ export const OnboardingAndLiveActivationView: React.FC<OnboardingAndLiveActivati
   // Live activation request state
   const [activationNotes, setActivationNotes] = useState('');
   const [requestingActivation, setRequestingActivation] = useState(false);
-
-  // SDK Quickstart tab
-  const [sdkLang, setSdkLang] = useState<'node' | 'express' | 'nextjs'>('node');
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     if (merchantProfile) {
@@ -65,6 +102,141 @@ export const OnboardingAndLiveActivationView: React.FC<OnboardingAndLiveActivati
       setSupportEmail(merchantProfile.businessProfile?.supportEmail || '');
     }
   }, [merchantProfile]);
+
+  const checks = onboardingStatus?.checks;
+  const health = onboardingStatus?.integrationHealth;
+  const liveStatus = onboardingStatus?.liveActivationStatus || 'NOT_READY';
+
+  const steps: WizardStepDef[] = useMemo(() => {
+    const emailVerified = Boolean(onboardingStatus?.emailVerified);
+    const businessDone = Boolean(checks?.profileComplete);
+    const upiDone = Boolean(checks?.upiConfigured && checks?.bankAccountActive);
+    const gmailDone = Boolean(checks?.emailConnected);
+    const androidDone = Boolean(checks?.androidDevicePaired);
+    const templatesDone = Boolean(checks?.emailTemplateApproved && checks?.androidTemplateApproved);
+    const liveVerifyDone = Boolean(onboardingStatus?.liveWorkflowVerifiedAt);
+    const approved = liveStatus === 'ACTIVE';
+    const actionRequired = liveStatus === 'ACTION_REQUIRED' || liveStatus === 'SUSPENDED';
+
+    return [
+      {
+        id: 'email-verify',
+        number: 1,
+        title: 'Account Email Verification',
+        shortTitle: 'Account',
+        description: 'Confirm ownership of your merchant login email address.',
+        completed: emailVerified,
+        blocked: false
+      },
+      {
+        id: 'business',
+        number: 2,
+        title: 'Business Profile',
+        shortTitle: 'Business',
+        description: 'Add basic non-KYC merchant display and support contact details.',
+        completed: businessDone,
+        blocked: false
+      },
+      {
+        id: 'upi',
+        number: 3,
+        title: 'Bank Account & UPI ID',
+        shortTitle: 'Bank / UPI',
+        description: 'Configure your receiving UPI ID (VPA) and bank account.',
+        completed: upiDone,
+        blocked: false
+      },
+      {
+        id: 'email-integration',
+        number: 4,
+        title: 'Bank-Alert Email Integration',
+        shortTitle: 'Email Sync',
+        description: 'Connect Gmail or Outlook to ingest bank credit alerts.',
+        completed: gmailDone,
+        blocked: Boolean(health?.gmailError) && !gmailDone
+      },
+      {
+        id: 'android',
+        number: 5,
+        title: 'Android Companion App',
+        shortTitle: 'Android',
+        description: 'Pair your Android device with notification listener access enabled.',
+        completed: androidDone,
+        blocked: health?.androidStatus === 'PERMISSION_MISSING' || health?.androidStatus === 'SYNC_FAILING'
+      },
+      {
+        id: 'templates',
+        number: 6,
+        title: 'Evidence Templates',
+        shortTitle: 'Templates',
+        description: 'Ensure bank alert parser templates are approved for matching.',
+        completed: templatesDone,
+        blocked: false
+      },
+      {
+        id: 'live-verify',
+        number: 7,
+        title: 'Live Workflow Verification',
+        shortTitle: 'Verify Live',
+        description: 'Run a dedicated dual-source verification payment (e.g. ₹1.00).',
+        completed: liveVerifyDone,
+        blocked: !(emailVerified && upiDone && gmailDone && androidDone && templatesDone)
+      },
+      {
+        id: 'admin-approval',
+        number: 8,
+        title: 'Admin Approval & Live Mode',
+        shortTitle: 'Approval',
+        description: 'Submit your activation request for platform review.',
+        completed: approved,
+        blocked: actionRequired || !liveVerifyDone
+      }
+    ];
+  }, [onboardingStatus, checks, health, liveStatus]);
+
+  const completedCount = steps.filter((s) => s.completed).length;
+  const progressPct = Math.round((completedCount / steps.length) * 100);
+
+  const [activeStepId, setActiveStepId] = useState<WizardStepId>(() => {
+    const saved = localStorage.getItem(STORAGE_KEY) as WizardStepId | null;
+    const valid: WizardStepId[] = [
+      'email-verify',
+      'business',
+      'upi',
+      'email-integration',
+      'android',
+      'templates',
+      'live-verify',
+      'admin-approval'
+    ];
+    if (saved && valid.includes(saved)) return saved;
+    return 'email-verify';
+  });
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY, activeStepId);
+  }, [activeStepId]);
+
+  // If user has no saved step override and onboardingStatus loads, jump to first incomplete step once
+  const [autoJumped, setAutoJumped] = useState(Boolean(localStorage.getItem(STORAGE_KEY)));
+  useEffect(() => {
+    if (autoJumped || !onboardingStatus) return;
+    const firstIncomplete = steps.find((s) => !s.completed);
+    if (firstIncomplete) setActiveStepId(firstIncomplete.id);
+    setAutoJumped(true);
+  }, [autoJumped, onboardingStatus, steps]);
+
+  const currentIdx = Math.max(0, steps.findIndex((s) => s.id === activeStepId));
+  const currentStep = steps[currentIdx] ?? steps[0]!;
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await onRefreshStatus();
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   const handleSaveBusinessProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -98,6 +270,7 @@ export const OnboardingAndLiveActivationView: React.FC<OnboardingAndLiveActivati
 
   const handleVerifyEmailToken = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!verificationToken.trim()) return;
     setVerifyingEmail(true);
     try {
       const res = await fetch(`${apiBase}/api/v1/auth/verify-email`, {
@@ -121,24 +294,33 @@ export const OnboardingAndLiveActivationView: React.FC<OnboardingAndLiveActivati
 
   const handleResendVerification = async () => {
     setResendingVerification(true);
+    setResendFeedback(null);
     try {
-      const res = await fetch(`${apiBase}/api/v1/auth/resend-verification`, {
+      const res = await authFetch(`${apiBase}/api/v1/auth/resend-verification/me`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: merchantEmail })
+        headers: { 'Content-Type': 'application/json' }
       });
       const json = await res.json();
       if (!res.ok || !json.success) {
-        throw new Error(json?.error?.message || 'Unable to prepare verification token');
+        throw new Error(json?.error?.message || 'Unable to send verification email');
       }
-      if (json.data?.devToken) {
-        setVerificationToken(json.data.devToken);
-        onNotify('success', 'Development verification token generated and pre-filled.');
+      const status = json.data?.status;
+      const msg = json.data?.message || 'Verification email request completed.';
+      if (status === 'ACCEPTED' || status === 'ALREADY_VERIFIED') {
+        setResendFeedback({ variant: 'success', text: msg });
+        onNotify('success', msg);
+      } else if (status === 'RATE_LIMITED' || status === 'NOT_CONFIGURED' || status === 'TIMEOUT') {
+        setResendFeedback({ variant: 'warning', text: msg });
+        onNotify('error', msg);
       } else {
-        onNotify('success', json.data?.message || 'Verification request recorded.');
+        setResendFeedback({ variant: 'error', text: msg });
+        onNotify('error', msg);
       }
+      await onRefreshStatus();
     } catch (err: any) {
-      onNotify('error', err.message || 'Resend failed');
+      const text = err.message || 'Unable to request verification email';
+      setResendFeedback({ variant: 'error', text });
+      onNotify('error', text);
     } finally {
       setResendingVerification(false);
     }
@@ -154,12 +336,13 @@ export const OnboardingAndLiveActivationView: React.FC<OnboardingAndLiveActivati
       });
       const json = await res.json();
       if (!res.ok || !json.success) {
-        throw new Error(json?.error?.message || 'Unable to start live workflow verification');
+        throw new Error(json?.error?.message || 'Could not start live workflow verification');
       }
       setActiveVerificationPayment(json.data);
-      onNotify('success', 'Live workflow verification payment created. Complete the transfer with your own UPI app and wait for both Email + Android evidence.');
+      await onRefreshStatus();
+      onNotify('success', 'Verification payment created. Complete the UPI transfer and wait for dual-source matching.');
     } catch (err: any) {
-      onNotify('error', err.message || 'Failed to initiate live verification');
+      onNotify('error', err.message || 'Failed to start live verification');
     } finally {
       setStartingVerification(false);
     }
@@ -175,494 +358,446 @@ export const OnboardingAndLiveActivationView: React.FC<OnboardingAndLiveActivati
       });
       const json = await res.json();
       if (!res.ok || !json.success) {
-        throw new Error(json?.error?.message || 'Live activation request failed');
+        throw new Error(json?.error?.message || 'Unable to submit live activation request');
       }
+      setActivationNotes('');
       await onRefreshStatus();
-      onNotify('success', 'Live Mode activation request submitted.');
+      onNotify('success', 'Live activation request submitted for review.');
     } catch (err: any) {
-      onNotify('error', err.message || 'Unable to request live activation');
+      onNotify('error', err.message || 'Failed to request live activation');
     } finally {
       setRequestingActivation(false);
     }
   };
 
-  const copyText = async (text: string, label: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      onNotify('success', `${label} copied to clipboard.`);
-    } catch {
-      onNotify('error', `Could not copy ${label}.`);
-    }
-  };
+  const renderStepContent = () => {
+    switch (currentStep.id) {
+      case 'email-verify':
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <Alert variant={currentStep.completed ? 'success' : 'warning'} title={currentStep.completed ? 'Email Verified' : 'Verification Pending'}>
+              {currentStep.completed
+                ? `Your login email (${merchantEmail}) is verified and satisfies the account verification requirement.`
+                : `Verify ${merchantEmail} using the link sent to your inbox. Note: this is separate from your bank-alert Gmail/Outlook integration in Step 4.`}
+            </Alert>
+            {resendFeedback && <Alert variant={resendFeedback.variant}>{resendFeedback.text}</Alert>}
+            {!currentStep.completed && (
+              <>
+                <div>
+                  <Button onClick={handleResendVerification} disabled={resendingVerification}>
+                    {resendingVerification ? 'Sending Email...' : 'Send Verification Email'}
+                  </Button>
+                </div>
+                <details style={{ fontSize: 13, color: 'var(--nexvra-text-secondary, #475569)', borderTop: '1px solid var(--nexvra-border, #E2E8F0)', paddingTop: 12 }}>
+                  <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Have a verification token? Enter manually</summary>
+                  <form onSubmit={handleVerifyEmailToken} style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+                    <input
+                      type="text"
+                      required
+                      value={verificationToken}
+                      onChange={(e) => setVerificationToken(e.target.value)}
+                      placeholder="Paste verification token"
+                      style={{ ...inputStyle, flex: 1, minWidth: 220 }}
+                    />
+                    <Button type="submit" disabled={verifyingEmail}>
+                      {verifyingEmail ? 'Verifying...' : 'Verify Token'}
+                    </Button>
+                  </form>
+                </details>
+              </>
+            )}
+          </div>
+        );
 
-  const statusBadgeColor = (status: string) => {
-    switch (status) {
-      case 'COMPLETED':
-      case 'ACTIVE':
-      case 'HEALTHY':
-      case 'ONLINE':
-        return { bg: '#DEF7EC', fg: '#03543F' };
-      case 'UNDER_REVIEW':
-      case 'VERIFICATION_PENDING':
-      case 'INITIAL_SYNC_PENDING':
-        return { bg: '#E0E7FF', fg: '#3730A3' };
-      case 'ACTION_REQUIRED':
-      case 'BLOCKED':
-      case 'SUSPENDED':
-      case 'ERROR':
-      case 'REVOKED':
-      case 'PERMISSION_MISSING':
-        return { bg: '#FDE8E8', fg: '#9B1C1C' };
-      default:
-        return { bg: '#FEF3C7', fg: '#92400E' };
-    }
-  };
+      case 'business':
+        return (
+          <form onSubmit={handleSaveBusinessProfile} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div className="nexvra-wizard-form-grid">
+              <FormField label="Business / Display Name" required>
+                <input type="text" required value={businessName} onChange={(e) => setBusinessName(e.target.value)} style={inputStyle} />
+              </FormField>
+              <FormField label="Contact Name">
+                <input type="text" value={contactName} onChange={(e) => setContactName(e.target.value)} style={inputStyle} />
+              </FormField>
+              <FormField label="Contact Phone">
+                <input type="text" value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} style={inputStyle} />
+              </FormField>
+              <FormField label="Business Category">
+                <input type="text" value={businessCategory} onChange={(e) => setBusinessCategory(e.target.value)} placeholder="e.g. Retail, SaaS, Services" style={inputStyle} />
+              </FormField>
+              <FormField label="Website URL">
+                <input type="url" value={websiteUrl} onChange={(e) => setWebsiteUrl(e.target.value)} placeholder="https://example.com" style={inputStyle} />
+              </FormField>
+              <FormField label="Customer Support Email">
+                <input type="email" value={supportEmail} onChange={(e) => setSupportEmail(e.target.value)} placeholder="support@example.com" style={inputStyle} />
+              </FormField>
+            </div>
+            <FormField label="Short Business Description">
+              <textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} style={{ ...inputStyle, resize: 'vertical' }} />
+            </FormField>
+            <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
+              <Button type="submit" disabled={savingProfile}>
+                {savingProfile ? 'Saving...' : 'Save Business Profile'}
+              </Button>
+            </div>
+          </form>
+        );
 
-  const nodeSnippet = `import NexvraPay from "nexvrapay";
-
-const nexvra = new NexvraPay({
-  apiKey: process.env.NEXVRAPAY_API_KEY!, // rgs_test_...
-  apiSecret: process.env.NEXVRAPAY_API_SECRET!
-});
-
-const created = await nexvra.payments.create({
-  amountPaise: 49900,
-  orderId: "ORDER_1001",
-  idempotencyKey: "order_1001_attempt_1"
-});
-
-// Simulate dual-source evidence in Sandbox Mode
-const sim = await nexvra.sandbox.simulate({
-  paymentId: created.payment.id,
-  scenario: "DUAL_SOURCE_SUCCESS"
-});
-console.log(sim.currentStatus); // "SUCCESS"`;
-
-  const expressSnippet = `import express from "express";
-import NexvraPay from "nexvrapay";
-
-const app = express();
-const nexvra = new NexvraPay({
-  apiKey: process.env.NEXVRAPAY_API_KEY!,
-  apiSecret: process.env.NEXVRAPAY_API_SECRET!
-});
-
-app.post("/webhooks/nexvrapay", express.raw({ type: "application/json" }), (req, res) => {
-  const sig = (req.headers["x-nexvrapay-signature"] || req.headers["x-rgs-signature"]) as string;
-  const event = NexvraPay.constructWebhookEvent(
-    req.body.toString("utf8"),
-    sig,
-    process.env.NEXVRAPAY_WEBHOOK_SECRET!
-  );
-  if (event.event === "payment.succeeded") {
-    // Fulfill order idempotently
-  }
-  res.json({ received: true });
-});`;
-
-  const nextSnippet = `import { NextResponse } from "next/server";
-import NexvraPay from "nexvrapay";
-
-const nexvra = new NexvraPay({
-  apiKey: process.env.NEXVRAPAY_API_KEY!,
-  apiSecret: process.env.NEXVRAPAY_API_SECRET!
-});
-
-export async function POST() {
-  const res = await nexvra.payments.create({
-    amountPaise: 25000,
-    orderId: \`ORD_\${Date.now()}\`
-  });
-  return NextResponse.json({ checkoutUrl: res.checkoutUrl });
-}`;
-
-  const activeSnippet = sdkLang === 'node' ? nodeSnippet : sdkLang === 'express' ? expressSnippet : nextSnippet;
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {/* Welcome & Non-Custodial Architecture Summary */}
-      <div style={{ background: 'linear-gradient(135deg, #EFF6FF 0%, #F8FAFC 100%)', border: '1px solid #BFDBFE', borderRadius: '10px', padding: '20px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '16px', flexWrap: 'wrap' }}>
-          <div style={{ maxWidth: '720px' }}>
-            <h2 style={{ margin: '0 0 8px 0', fontSize: '18px', fontWeight: 700, color: '#1E3A8A' }}>
-              Merchant Onboarding & Live Activation Hub
-            </h2>
-            <p style={{ margin: '0 0 10px 0', fontSize: '13px', color: '#1E40AF', lineHeight: 1.55 }}>
-              NexvraPay is a non-custodial UPI payment initiation and dual-source evidence matching platform. Customer funds settle directly into your configured UPI bank account. Test Mode is available immediately without bank details; Live Mode requires verified email, UPI + Bank configuration, Gmail + Android Companion health, approved templates, and live workflow verification.
-            </p>
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', fontSize: '12px' }}>
-              <span style={{ padding: '4px 10px', borderRadius: '999px', background: '#FEF3C7', color: '#92400E', fontWeight: 700 }}>
-                Sandbox: {onboardingStatus?.sandboxAccess?.enabled !== false ? 'READY IMMEDIATELY' : 'RESTRICTED'}
-              </span>
-              <span style={{
-                padding: '4px 10px',
-                borderRadius: '999px',
-                background: statusBadgeColor(onboardingStatus?.liveActivationStatus || 'NOT_READY').bg,
-                color: statusBadgeColor(onboardingStatus?.liveActivationStatus || 'NOT_READY').fg,
-                fontWeight: 700
-              }}>
-                Live Mode: {onboardingStatus?.liveActivationStatus || 'NOT_READY'}
-              </span>
+      case 'upi':
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <Alert variant={currentStep.completed ? 'success' : 'info'} title={currentStep.completed ? 'UPI & Bank Account Configured' : 'Action Required'}>
+              {currentStep.completed
+                ? `Your receiving UPI VPA is configured (${merchantProfile?.upiConfig?.vpa || 'Active'}). You can manage accounts anytime.`
+                : 'Configure at least one active bank account and UPI ID (VPA). Customer payments settle directly to this bank account.'}
+            </Alert>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <Button onClick={() => onNavigateTab('bank-accounts')}>Open Bank Accounts</Button>
+              <Button variant="secondary" onClick={handleRefresh} disabled={refreshing}>
+                {refreshing ? 'Refreshing...' : 'Re-check Readiness'}
+              </Button>
             </div>
           </div>
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            <button
-              onClick={onSwitchToSandbox}
-              style={{ padding: '9px 14px', background: '#F59E0B', color: '#FFF', border: 'none', borderRadius: '6px', fontWeight: 700, fontSize: '13px', cursor: 'pointer' }}
+        );
+
+      case 'email-integration':
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <Alert
+              variant={currentStep.completed ? 'success' : health?.gmailError ? 'error' : 'info'}
+              title={currentStep.completed ? 'Bank-Alert Email Connected' : `Status: ${health?.gmailStatus || 'NOT_CONNECTED'}`}
             >
-              Open Sandbox Test Mode
-            </button>
-            <button
-              onClick={() => onRefreshStatus()}
-              style={{ padding: '9px 14px', background: '#FFFFFF', color: '#1E40AF', border: '1px solid #93C5FD', borderRadius: '6px', fontWeight: 600, fontSize: '13px', cursor: 'pointer' }}
-            >
-              Refresh Readiness
-            </button>
+              {currentStep.completed
+                ? `Gmail bank credit alert ingestion is connected.${health?.gmailLastSyncAt ? ` Last sync: ${new Date(health.gmailLastSyncAt).toLocaleString()}.` : ''}`
+                : health?.gmailError || 'Connect your Gmail or Outlook inbox that receives bank credit alert emails. This counts as Evidence Channel 1 (Email).'}
+            </Alert>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <Button onClick={() => onNavigateTab('overview')}>Open Payments &amp; Email Integration</Button>
+              <Button variant="secondary" onClick={handleRefresh} disabled={refreshing}>
+                {refreshing ? 'Refreshing...' : 'Re-check Status'}
+              </Button>
+            </div>
           </div>
+        );
+
+      case 'android':
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <Alert
+              variant={currentStep.completed ? 'success' : currentStep.blocked ? 'warning' : 'info'}
+              title={currentStep.completed ? 'Android Companion Paired' : `Status: ${health?.androidStatus || 'NOT_PAIRED'}`}
+            >
+              {currentStep.completed
+                ? `Android device paired.${health?.androidLastSeenAt ? ` Last seen: ${new Date(health.androidLastSeenAt).toLocaleString()}.` : ''}`
+                : 'Install the NexvraPay Android Companion app, pair it with your 8-character code, and grant Notification Listener access. This counts as Evidence Channel 2 (Android).'}
+            </Alert>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <Button onClick={() => onNavigateTab('devices')}>Open Android Devices</Button>
+              <Button variant="secondary" onClick={handleRefresh} disabled={refreshing}>
+                {refreshing ? 'Refreshing...' : 'Re-check Status'}
+              </Button>
+            </div>
+          </div>
+        );
+
+      case 'templates':
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <Alert variant={currentStep.completed ? 'success' : 'info'} title={currentStep.completed ? 'Evidence Templates Approved' : 'Templates Required'}>
+              {currentStep.completed
+                ? 'Approved bank alert extraction templates are active for dual-source evidence matching.'
+                : 'Configure and ensure approval of regex/parser templates matching your bank credit alert emails and Android notifications.'}
+            </Alert>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <Button onClick={() => onNavigateTab('templates')}>Open Evidence Templates</Button>
+              <Button variant="secondary" onClick={handleRefresh} disabled={refreshing}>
+                {refreshing ? 'Refreshing...' : 'Re-check Status'}
+              </Button>
+            </div>
+          </div>
+        );
+
+      case 'live-verify':
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            {currentStep.completed ? (
+              <Alert variant="success" title="Live Workflow Verified">
+                Dual-source verification completed on {new Date(onboardingStatus!.liveWorkflowVerifiedAt!).toLocaleString()}.
+              </Alert>
+            ) : currentStep.blocked ? (
+              <Alert variant="warning" title="Prerequisites Incomplete">
+                Complete Steps 1 through 6 before starting your dedicated Live Workflow Verification payment.
+              </Alert>
+            ) : (
+              <>
+                <Alert variant="info" title="Dedicated Verification Payment">
+                  Create a small live test payment (e.g. ₹1.00) and pay your own UPI ID to prove both Email and Android evidence channels match the same transaction.
+                </Alert>
+                <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+                  <div style={{ width: 180 }}>
+                    <FormField label="Amount (paise)" hint="100 paise = ₹1.00">
+                      <input
+                        type="number"
+                        min={100}
+                        max={1000}
+                        value={verifyAmountPaise}
+                        onChange={(e) => setVerifyAmountPaise(Number(e.target.value))}
+                        style={inputStyle}
+                      />
+                    </FormField>
+                  </div>
+                  <Button onClick={handleStartLiveVerification} disabled={startingVerification}>
+                    {startingVerification ? 'Creating...' : 'Start Verification Payment'}
+                  </Button>
+                </div>
+                {activeVerificationPayment && (
+                  <Card padding="14px" style={{ background: 'var(--nexvra-surface-alt, #F8FAFC)' }}>
+                    <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>Active Verification Payment</div>
+                    <div style={{ fontSize: 12, color: 'var(--nexvra-text-secondary, #475569)' }}>
+                      Order ID: <code>{activeVerificationPayment.orderId || activeVerificationPayment.payment?.orderId || '—'}</code>
+                    </div>
+                  </Card>
+                )}
+              </>
+            )}
+          </div>
+        );
+
+      case 'admin-approval':
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <Alert
+              variant={
+                liveStatus === 'ACTIVE'
+                  ? 'success'
+                  : liveStatus === 'ACTION_REQUIRED' || liveStatus === 'SUSPENDED'
+                    ? 'error'
+                    : liveStatus === 'VERIFICATION_PENDING'
+                      ? 'info'
+                      : 'warning'
+              }
+              title={`Live Activation Status: ${liveStatus}`}
+            >
+              {liveStatus === 'ACTIVE'
+                ? 'Live Mode is active for your merchant account. You can issue Live API keys and accept production payments.'
+                : liveStatus === 'ACTION_REQUIRED' || liveStatus === 'SUSPENDED'
+                  ? onboardingStatus?.liveActivationRejectionReason || 'Action is required on your activation request. Address any gaps and resubmit.'
+                  : liveStatus === 'VERIFICATION_PENDING'
+                    ? 'Your verification/activation request is under review. Sandbox Mode remains fully available while you wait.'
+                    : onboardingStatus?.liveWorkflowVerifiedAt
+                      ? 'All technical prerequisites are complete. Submit your account for final Live Mode activation review.'
+                      : 'Complete Live Workflow Verification (Step 7) before requesting Live Mode approval.'}
+            </Alert>
+            {liveStatus !== 'ACTIVE' && liveStatus !== 'VERIFICATION_PENDING' && (
+              <>
+                <FormField label="Notes for Reviewer (Optional)">
+                  <textarea
+                    rows={3}
+                    value={activationNotes}
+                    onChange={(e) => setActivationNotes(e.target.value)}
+                    placeholder="Optional details about your expected use case or website..."
+                    style={{ ...inputStyle, resize: 'vertical' }}
+                  />
+                </FormField>
+                <div>
+                  <Button
+                    onClick={handleRequestLiveActivation}
+                    disabled={requestingActivation || !onboardingStatus?.liveWorkflowVerifiedAt}
+                  >
+                    {requestingActivation ? 'Submitting...' : 'Request Live Mode Activation'}
+                  </Button>
+                </div>
+              </>
+            )}
+          </div>
+        );
+    }
+  };
+
+  return (
+    <div>
+      <style>{`
+        .nexvra-wizard-layout {
+          display: grid;
+          grid-template-columns: 280px 1fr;
+          gap: 20px;
+          align-items: start;
+        }
+        .nexvra-wizard-mobile-progress { display: none; }
+        .nexvra-wizard-form-grid {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 12px;
+        }
+        @media (max-width: 900px) {
+          .nexvra-wizard-layout { grid-template-columns: 1fr; }
+          .nexvra-wizard-rail { display: none; }
+          .nexvra-wizard-mobile-progress { display: block; margin-bottom: 14px; }
+          .nexvra-wizard-form-grid { grid-template-columns: 1fr; }
+        }
+      `}</style>
+
+      <PageHeader
+        title="Guided Live Mode Onboarding"
+        description="Complete these 8 verified steps to activate production payments. Sandbox Mode remains available anytime."
+        actions={
+          <>
+            <Button variant="secondary" onClick={onSwitchToSandbox}>
+              Use Sandbox Mode
+            </Button>
+            <Button variant="secondary" onClick={handleRefresh} disabled={refreshing}>
+              {refreshing ? 'Refreshing...' : 'Refresh Status'}
+            </Button>
+          </>
+        }
+      />
+
+      {/* Overall progress bar */}
+      <Card padding="14px 18px" style={{ marginBottom: 18 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 8, fontSize: 13 }}>
+          <strong style={{ color: 'var(--nexvra-text, #0F172A)' }}>
+            Live Readiness: {completedCount} of {steps.length} requirements complete
+          </strong>
+          <span style={{ fontWeight: 700, color: completedCount === steps.length ? '#16A34A' : 'var(--nexvra-accent, #2563EB)' }}>
+            {progressPct}%
+          </span>
+        </div>
+        <div style={{ height: 8, borderRadius: 999, background: 'var(--nexvra-border, #E2E8F0)', overflow: 'hidden' }}>
+          <div style={{ height: '100%', width: `${progressPct}%`, background: completedCount === steps.length ? '#16A34A' : '#2563EB', borderRadius: 999, transition: 'width 0.25s ease' }} />
+        </div>
+      </Card>
+
+      {/* Mobile compact progress selector */}
+      <div className="nexvra-wizard-mobile-progress">
+        <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 6 }}>
+          {steps.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => setActiveStepId(s.id)}
+              style={{
+                flexShrink: 0,
+                padding: '6px 10px',
+                borderRadius: 999,
+                fontSize: 12,
+                fontWeight: 600,
+                cursor: 'pointer',
+                border: `1px solid ${s.id === activeStepId ? '#2563EB' : s.completed ? '#16A34A' : 'var(--nexvra-border, #E2E8F0)'}`,
+                background: s.id === activeStepId ? 'var(--nexvra-info-bg)' : s.completed ? 'var(--nexvra-success-bg)' : 'var(--nexvra-surface)',
+                color: s.id === activeStepId ? 'var(--nexvra-info-text)' : s.completed ? 'var(--nexvra-success-text)' : 'var(--nexvra-text-secondary)'
+              }}
+            >
+              {s.completed ? '✓ ' : `${s.number}. `}{s.shortTitle}
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Sub-navigation */}
-      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-        {[
-          { id: 'checklist', label: '1. Readiness & Health' },
-          { id: 'sandbox-sdk', label: '2. Sandbox & SDK Quickstart' },
-          { id: 'profile', label: '3. Account & Business Profile' },
-          { id: 'verification', label: '4. Live Workflow Verification' },
-          { id: 'live-activation', label: '5. Live Mode Activation' }
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => setSubSection(tab.id as any)}
-            style={{
-              padding: '8px 14px',
-              borderRadius: '6px',
-              border: subSection === tab.id ? '1px solid #2563EB' : '1px solid #E5E7EB',
-              background: subSection === tab.id ? '#EFF6FF' : '#FFFFFF',
-              color: subSection === tab.id ? '#1D4ED8' : '#374151',
-              fontWeight: 600,
-              fontSize: '13px',
-              cursor: 'pointer'
-            }}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
-
-      {/* 1. Readiness & Integration Health */}
-      {subSection === 'checklist' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px' }}>
-          <div style={{ background: '#FFFFFF', border: '1px solid #E5E7EB', borderRadius: '10px', padding: '20px' }}>
-            <h3 style={{ margin: '0 0 12px 0', fontSize: '15px', fontWeight: 700 }}>Server-Verified Onboarding Checklist</h3>
-            <p style={{ margin: '0 0 14px 0', fontSize: '12px', color: '#6B7280' }}>
-              {onboardingStatus?.recommendedNextAction || 'Complete the requirements below to qualify for Live Mode.'}
-            </p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              {(onboardingStatus?.requirements || []).map((req) => {
-                const colors = statusBadgeColor(req.status);
+      <div className="nexvra-wizard-layout">
+        {/* Desktop left rail */}
+        <div className="nexvra-wizard-rail" style={{ position: 'sticky', top: 82 }}>
+          <Card padding="10px">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              {steps.map((s) => {
+                const isActive = s.id === activeStepId;
                 return (
-                  <div key={req.key} style={{ padding: '12px', border: '1px solid #F3F4F6', borderRadius: '8px', background: '#F9FAFB' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                      <span style={{ fontWeight: 600, fontSize: '13px', color: '#111827' }}>{req.label}</span>
-                      <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '999px', background: colors.bg, color: colors.fg }}>
-                        {req.status}
-                      </span>
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setActiveStepId(s.id)}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 10,
+                      width: '100%',
+                      padding: '10px 10px',
+                      borderRadius: 8,
+                      border: `1px solid ${isActive ? '#2563EB' : 'transparent'}`,
+                      background: isActive ? 'var(--nexvra-info-bg)' : 'transparent',
+                      color: 'var(--nexvra-text)',
+                      textAlign: 'left',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <span
+                      style={{
+                        width: 24,
+                        height: 24,
+                        borderRadius: '50%',
+                        flexShrink: 0,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: 11,
+                        fontWeight: 700,
+                        background: s.completed ? '#16A34A' : isActive ? '#2563EB' : s.blocked ? '#D97706' : 'var(--nexvra-border)',
+                        color: s.completed || isActive || s.blocked ? '#FFFFFF' : 'var(--nexvra-text-secondary)'
+                      }}
+                    >
+                      {s.completed ? '✓' : s.number}
+                    </span>
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div style={{ fontSize: 13, fontWeight: isActive ? 700 : 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {s.title}
+                      </div>
+                      <div style={{ fontSize: 11, color: s.completed ? '#16A34A' : s.blocked ? '#D97706' : 'var(--nexvra-text-muted)' }}>
+                        {s.completed ? 'Completed' : s.blocked ? 'Blocked / Action Needed' : 'Pending'}
+                      </div>
                     </div>
-                    <p style={{ margin: '6px 0 0 0', fontSize: '12px', color: '#4B5563' }}>{req.explanation}</p>
-                    {req.actionTab && req.status !== 'COMPLETED' && (
-                      <button
-                        onClick={() => {
-                          if (req.actionTab === 'onboarding') {
-                            setSubSection(req.key === 'live_workflow_verification' ? 'verification' : req.key === 'platform_and_admin_approval' ? 'live-activation' : 'profile');
-                          } else {
-                            onNavigateTab(req.actionTab);
-                          }
-                        }}
-                        style={{ marginTop: '8px', padding: '4px 10px', fontSize: '12px', fontWeight: 600, background: '#FFFFFF', border: '1px solid #D1D5DB', borderRadius: '5px', cursor: 'pointer', color: '#2563EB' }}
-                      >
-                        {req.actionLabel || 'Open'}
-                      </button>
-                    )}
-                  </div>
+                  </button>
                 );
               })}
             </div>
-          </div>
-
-          <div style={{ background: '#FFFFFF', border: '1px solid #E5E7EB', borderRadius: '10px', padding: '20px' }}>
-            <h3 style={{ margin: '0 0 12px 0', fontSize: '15px', fontWeight: 700 }}>Live Integration Health</h3>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '13px' }}>
-              <div style={{ padding: '12px', border: '1px solid #E5E7EB', borderRadius: '8px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <strong>Gmail Evidence Channel</strong>
-                  <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '999px', background: statusBadgeColor(onboardingStatus?.integrationHealth?.gmailStatus || 'NOT_CONNECTED').bg, color: statusBadgeColor(onboardingStatus?.integrationHealth?.gmailStatus || 'NOT_CONNECTED').fg }}>
-                    {onboardingStatus?.integrationHealth?.gmailStatus || 'NOT_CONNECTED'}
-                  </span>
-                </div>
-                <div style={{ marginTop: '6px', fontSize: '12px', color: '#6B7280' }}>
-                  Last sync: {onboardingStatus?.integrationHealth?.gmailLastSyncAt ? new Date(onboardingStatus.integrationHealth.gmailLastSyncAt).toLocaleString() : 'Never'}
-                </div>
-                {onboardingStatus?.integrationHealth?.gmailError && (
-                  <div style={{ marginTop: '4px', fontSize: '12px', color: '#991B1B' }}>
-                    Error: {onboardingStatus.integrationHealth.gmailError}
-                  </div>
-                )}
-              </div>
-
-              <div style={{ padding: '12px', border: '1px solid #E5E7EB', borderRadius: '8px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <strong>Android Companion Channel</strong>
-                  <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '999px', background: statusBadgeColor(onboardingStatus?.integrationHealth?.androidStatus || 'NOT_PAIRED').bg, color: statusBadgeColor(onboardingStatus?.integrationHealth?.androidStatus || 'NOT_PAIRED').fg }}>
-                    {onboardingStatus?.integrationHealth?.androidStatus || 'NOT_PAIRED'}
-                  </span>
-                </div>
-                <div style={{ marginTop: '6px', fontSize: '12px', color: '#6B7280' }}>
-                  Notification Access: {onboardingStatus?.integrationHealth?.androidNotificationAccess ? 'Enabled' : 'Missing / Unconfirmed'} • Last seen: {onboardingStatus?.integrationHealth?.androidLastSeenAt ? new Date(onboardingStatus.integrationHealth.androidLastSeenAt).toLocaleString() : 'Never'}
-                </div>
-              </div>
-
-              <div style={{ padding: '12px', border: '1px solid #E5E7EB', borderRadius: '8px' }}>
-                <strong>Quick Links</strong>
-                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '8px' }}>
-                  <button onClick={() => onNavigateTab('bank-accounts')} style={{ padding: '6px 10px', fontSize: '12px', borderRadius: '5px', border: '1px solid #D1D5DB', background: '#F9FAFB', cursor: 'pointer' }}>Bank Accounts</button>
-                  <button onClick={() => onNavigateTab('devices')} style={{ padding: '6px 10px', fontSize: '12px', borderRadius: '5px', border: '1px solid #D1D5DB', background: '#F9FAFB', cursor: 'pointer' }}>Android Devices</button>
-                  <button onClick={() => onNavigateTab('templates')} style={{ padding: '6px 10px', fontSize: '12px', borderRadius: '5px', border: '1px solid #D1D5DB', background: '#F9FAFB', cursor: 'pointer' }}>Evidence Templates</button>
-                  <button onClick={() => onNavigateTab('api-keys')} style={{ padding: '6px 10px', fontSize: '12px', borderRadius: '5px', border: '1px solid #D1D5DB', background: '#F9FAFB', cursor: 'pointer' }}>API Keys</button>
-                  <button onClick={() => onNavigateTab('webhooks')} style={{ padding: '6px 10px', fontSize: '12px', borderRadius: '5px', border: '1px solid #D1D5DB', background: '#F9FAFB', cursor: 'pointer' }}>Webhooks</button>
-                </div>
-              </div>
-            </div>
-          </div>
+          </Card>
         </div>
-      )}
 
-      {/* 2. Sandbox & SDK Quickstart */}
-      {subSection === 'sandbox-sdk' && (
-        <div style={{ background: '#FFFFFF', border: '1px solid #E5E7EB', borderRadius: '10px', padding: '20px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '12px' }}>
-            <div>
-              <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700 }}>Sandbox Mode & Node.js SDK Quickstart</h3>
-              <p style={{ margin: '4px 0 0 0', fontSize: '12px', color: '#6B7280' }}>
-                <code>nexvrapay@0.1.0-beta.1</code> is prepared as a standalone pre-release package (not yet published to the public npm registry). Use a local tarball during development; never expose API secrets in browser/React/mobile code.
-              </p>
-            </div>
-            <button
-              onClick={() => onNavigateTab('api-keys')}
-              style={{ padding: '8px 12px', background: '#2563EB', color: '#FFF', border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
-            >
-              Generate Sandbox API Key
-            </button>
-          </div>
-
-          <div style={{ padding: '12px', background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', marginBottom: '14px', fontSize: '12px' }}>
-            <div><strong>Local Pre-Release Installation:</strong> <code>npm install ./nexvrapay-0.1.0-beta.1.tgz</code></div>
-            <div style={{ marginTop: '4px', color: '#64748B' }}><strong>Future Public npm Command (post-release):</strong> <code>npm install nexvrapay</code></div>
-          </div>
-
-          <div style={{ display: 'flex', gap: '8px', marginBottom: '10px' }}>
-            {(['node', 'express', 'nextjs'] as const).map((lang) => (
-              <button
-                key={lang}
-                onClick={() => setSdkLang(lang)}
-                style={{
-                  padding: '6px 12px',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  borderRadius: '6px',
-                  border: sdkLang === lang ? '1px solid #2563EB' : '1px solid #D1D5DB',
-                  background: sdkLang === lang ? '#EFF6FF' : '#FFF',
-                  color: sdkLang === lang ? '#1D4ED8' : '#374151',
-                  cursor: 'pointer'
-                }}
-              >
-                {lang === 'node' ? 'Node.js' : lang === 'express' ? 'Express.js Webhook' : 'Next.js Route'}
-              </button>
-            ))}
-            <button
-              onClick={() => copyText(activeSnippet, 'SDK snippet')}
-              style={{ marginLeft: 'auto', padding: '6px 12px', fontSize: '12px', fontWeight: 600, borderRadius: '6px', border: '1px solid #D1D5DB', background: '#F9FAFB', cursor: 'pointer' }}
-            >
-              Copy Snippet
-            </button>
-          </div>
-
-          <pre style={{ margin: 0, padding: '14px', background: '#0F172A', color: '#E2E8F0', borderRadius: '8px', overflowX: 'auto', fontSize: '12px', lineHeight: 1.5 }}>
-            {activeSnippet}
-          </pre>
-        </div>
-      )}
-
-      {/* 3. Account Email Verification & Business Profile */}
-      {subSection === 'profile' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px' }}>
-          <div style={{ background: '#FFFFFF', border: '1px solid #E5E7EB', borderRadius: '10px', padding: '20px' }}>
-            <h3 style={{ margin: '0 0 8px 0', fontSize: '15px', fontWeight: 700 }}>Account Email Verification</h3>
-            <p style={{ margin: '0 0 12px 0', fontSize: '12px', color: '#6B7280' }}>
-              Status: <strong>{onboardingStatus?.emailVerified ? 'Verified' : 'Unverified'}</strong> ({merchantEmail})
-            </p>
-            {!onboardingStatus?.emailVerified && (
-              <form onSubmit={handleVerifyEmailToken} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                <input
-                  type="text"
-                  value={verificationToken}
-                  onChange={(e) => setVerificationToken(e.target.value)}
-                  placeholder="Paste email verification token"
-                  required
-                  style={{ padding: '9px 12px', border: '1px solid #D1D5DB', borderRadius: '6px', fontSize: '13px' }}
-                />
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <button
-                    type="submit"
-                    disabled={verifyingEmail}
-                    style={{ padding: '8px 14px', background: '#2563EB', color: '#FFF', border: 'none', borderRadius: '6px', fontWeight: 600, fontSize: '13px', cursor: 'pointer' }}
-                  >
-                    {verifyingEmail ? 'Verifying...' : 'Verify Token'}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={resendingVerification}
-                    onClick={handleResendVerification}
-                    style={{ padding: '8px 14px', background: '#F3F4F6', color: '#111827', border: '1px solid #D1D5DB', borderRadius: '6px', fontWeight: 600, fontSize: '13px', cursor: 'pointer' }}
-                  >
-                    {resendingVerification ? 'Preparing...' : 'Request Token'}
-                  </button>
-                </div>
-              </form>
-            )}
-          </div>
-
-          <div style={{ background: '#FFFFFF', border: '1px solid #E5E7EB', borderRadius: '10px', padding: '20px' }}>
-            <h3 style={{ margin: '0 0 6px 0', fontSize: '15px', fontWeight: 700 }}>Self-Declared Business Profile</h3>
-            <p style={{ margin: '0 0 12px 0', fontSize: '12px', color: '#6B7280' }}>
-              Displayed to customers on checkout. This is self-declared business contact information, not regulatory KYC verification.
-            </p>
-            <form onSubmit={handleSaveBusinessProfile} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <input value={businessName} onChange={(e) => setBusinessName(e.target.value)} placeholder="Business Display Name *" required style={{ padding: '8px 10px', border: '1px solid #D1D5DB', borderRadius: '6px', fontSize: '13px' }} />
-              <input value={contactName} onChange={(e) => setContactName(e.target.value)} placeholder="Merchant Contact Name *" required style={{ padding: '8px 10px', border: '1px solid #D1D5DB', borderRadius: '6px', fontSize: '13px' }} />
-              <input value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} placeholder="Contact Phone (e.g. +919876543210)" style={{ padding: '8px 10px', border: '1px solid #D1D5DB', borderRadius: '6px', fontSize: '13px' }} />
-              <input value={businessCategory} onChange={(e) => setBusinessCategory(e.target.value)} placeholder="Business Category (e.g. SaaS, E-Commerce)" style={{ padding: '8px 10px', border: '1px solid #D1D5DB', borderRadius: '6px', fontSize: '13px' }} />
-              <input value={websiteUrl} onChange={(e) => setWebsiteUrl(e.target.value)} placeholder="Website URL (https://...)" style={{ padding: '8px 10px', border: '1px solid #D1D5DB', borderRadius: '6px', fontSize: '13px' }} />
-              <input value={supportEmail} onChange={(e) => setSupportEmail(e.target.value)} placeholder="Customer Support Email" style={{ padding: '8px 10px', border: '1px solid #D1D5DB', borderRadius: '6px', fontSize: '13px' }} />
-              <textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Short business description" rows={2} style={{ padding: '8px 10px', border: '1px solid #D1D5DB', borderRadius: '6px', fontSize: '13px' }} />
-              <button
-                type="submit"
-                disabled={savingProfile}
-                style={{ padding: '9px 14px', background: '#2563EB', color: '#FFF', border: 'none', borderRadius: '6px', fontWeight: 700, fontSize: '13px', cursor: 'pointer' }}
-              >
-                {savingProfile ? 'Saving...' : 'Save Business Profile'}
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* 4. Guided Live Workflow Verification */}
-      {subSection === 'verification' && (
-        <div style={{ background: '#FFFFFF', border: '1px solid #E5E7EB', borderRadius: '10px', padding: '20px' }}>
-          <h3 style={{ margin: '0 0 8px 0', fontSize: '16px', fontWeight: 700 }}>Merchant-Authorized Live Workflow Verification</h3>
-          <p style={{ margin: '0 0 14px 0', fontSize: '13px', color: '#4B5563', lineHeight: 1.5 }}>
-            Confirm that your configured UPI ID, Gmail alert sync, Android Companion notification listener, and approved templates work together end-to-end. Sandbox simulations never satisfy this check. Status <code>SUCCESS</code> reflects dual-source notification matching, not direct bank API settlement confirmation.
-          </p>
-
-          <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '16px' }}>
-            <label style={{ fontSize: '13px', fontWeight: 600 }}>
-              Verification Amount (INR):
-              <input
-                type="number"
-                min={1}
-                max={500}
-                value={verifyAmountPaise / 100}
-                onChange={(e) => setVerifyAmountPaise(Math.max(100, Math.round(Number(e.target.value || 1) * 100)))}
-                style={{ marginLeft: '8px', width: '90px', padding: '6px 8px', border: '1px solid #D1D5DB', borderRadius: '6px' }}
-              />
-            </label>
-            <button
-              onClick={handleStartLiveVerification}
-              disabled={startingVerification}
-              style={{ padding: '9px 16px', background: '#2563EB', color: '#FFF', border: 'none', borderRadius: '6px', fontWeight: 700, fontSize: '13px', cursor: 'pointer' }}
-            >
-              {startingVerification ? 'Creating Verification QR...' : 'Initiate Live Verification Payment'}
-            </button>
-          </div>
-
-          {activeVerificationPayment?.payment && (
-            <div style={{ padding: '16px', background: '#F9FAFB', border: '1px solid #E5E7EB', borderRadius: '8px', display: 'flex', gap: '20px', flexWrap: 'wrap', alignItems: 'center' }}>
-              {activeVerificationPayment.qrCodeUrl && (
-                <img src={activeVerificationPayment.qrCodeUrl} alt="Live verification UPI QR" style={{ width: '160px', height: '160px', borderRadius: '8px', border: '1px solid #E5E7EB', background: '#FFF' }} />
-              )}
-              <div style={{ fontSize: '13px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <div><strong>Order ID:</strong> <code>{activeVerificationPayment.payment.orderId}</code></div>
-                <div><strong>Destination UPI ID:</strong> <code>{activeVerificationPayment.payment.merchantVpa}</code></div>
-                <div><strong>Amount:</strong> INR {(activeVerificationPayment.payment.amountPaise / 100).toFixed(2)}</div>
-                <div><strong>Current Status:</strong> {activeVerificationPayment.payment.status}</div>
-                <div style={{ fontSize: '12px', color: '#6B7280' }}>
-                  Scan with any UPI app to transfer to your own bank account, then refresh readiness once both Email and Android notifications arrive.
-                </div>
-              </div>
-            </div>
-          )}
-
-          {onboardingStatus?.liveWorkflowVerifiedAt && (
-            <div style={{ marginTop: '12px', padding: '10px 14px', background: '#DEF7EC', color: '#03543F', borderRadius: '8px', fontSize: '13px', fontWeight: 600 }}>
-              Live workflow verified at {new Date(onboardingStatus.liveWorkflowVerifiedAt).toLocaleString()}.
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* 5. Live Mode Activation */}
-      {subSection === 'live-activation' && (
-        <div style={{ background: '#FFFFFF', border: '1px solid #E5E7EB', borderRadius: '10px', padding: '20px' }}>
-          <h3 style={{ margin: '0 0 8px 0', fontSize: '16px', fontWeight: 700 }}>Live Mode Activation</h3>
-          <p style={{ margin: '0 0 12px 0', fontSize: '13px', color: '#4B5563' }}>
-            Current Live Activation Status: <strong>{onboardingStatus?.liveActivationStatus || 'NOT_READY'}</strong>
-          </p>
-          {onboardingStatus?.liveActivationRejectionReason && (
-            <div style={{ padding: '10px 12px', background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: '6px', color: '#991B1B', fontSize: '13px', marginBottom: '12px' }}>
-              Review Feedback: {onboardingStatus.liveActivationRejectionReason}
-            </div>
-          )}
-          <textarea
-            value={activationNotes}
-            onChange={(e) => setActivationNotes(e.target.value)}
-            placeholder="Optional notes for administrator review (e.g. expected monthly UPI volume or store URL)"
-            rows={3}
-            style={{ width: '100%', boxSizing: 'border-box', padding: '10px', border: '1px solid #D1D5DB', borderRadius: '6px', fontSize: '13px', marginBottom: '12px' }}
+        {/* Active single step card */}
+        <Card padding="24px">
+          <SectionHeader
+            title={`Step ${currentStep.number} of ${steps.length}: ${currentStep.title}`}
+            description={currentStep.description}
           />
-          <button
-            onClick={handleRequestLiveActivation}
-            disabled={!onboardingStatus?.liveActivationEligible || requestingActivation || onboardingStatus?.liveActivationStatus === 'ACTIVE'}
+          <div style={{ marginTop: 12 }}>{renderStepContent()}</div>
+
+          {/* Step navigation footer */}
+          <div
             style={{
-              padding: '10px 18px',
-              background: onboardingStatus?.liveActivationEligible && onboardingStatus?.liveActivationStatus !== 'ACTIVE' ? '#059669' : '#9CA3AF',
-              color: '#FFF',
-              border: 'none',
-              borderRadius: '6px',
-              fontWeight: 700,
-              fontSize: '13px',
-              cursor: onboardingStatus?.liveActivationEligible && onboardingStatus?.liveActivationStatus !== 'ACTIVE' ? 'pointer' : 'not-allowed'
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: 10,
+              flexWrap: 'wrap',
+              marginTop: 24,
+              paddingTop: 16,
+              borderTop: '1px solid var(--nexvra-border, #E2E8F0)'
             }}
           >
-            {onboardingStatus?.liveActivationStatus === 'ACTIVE'
-              ? 'Live Mode Active'
-              : onboardingStatus?.liveActivationStatus === 'VERIFICATION_PENDING'
-                ? 'Under Administrator Review'
-                : requestingActivation
-                  ? 'Submitting...'
-                  : onboardingStatus?.requireAdminApprovalForLive
-                    ? 'Request Live Mode Activation'
-                    : 'Activate Live Mode'}
-          </button>
-          {!onboardingStatus?.liveActivationEligible && (
-            <p style={{ margin: '10px 0 0 0', fontSize: '12px', color: '#6B7280' }}>
-              {onboardingStatus?.recommendedNextAction}
-            </p>
-          )}
-        </div>
-      )}
-
-      <NonCustodialDisclosureBanner />
+            <Button
+              variant="secondary"
+              disabled={currentIdx === 0}
+              onClick={() => setActiveStepId(steps[Math.max(0, currentIdx - 1)]!.id)}
+            >
+              ← Back
+            </Button>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  onNotify('success', 'Your onboarding progress pointer is saved. Come back anytime.');
+                  onNavigateTab('overview');
+                }}
+              >
+                Save &amp; Continue Later
+              </Button>
+              {currentIdx < steps.length - 1 && (
+                <Button onClick={() => setActiveStepId(steps[Math.min(steps.length - 1, currentIdx + 1)]!.id)}>
+                  Continue →
+                </Button>
+              )}
+            </div>
+          </div>
+        </Card>
+      </div>
     </div>
   );
 };

@@ -1,5 +1,18 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { StatusBadge, NonCustodialDisclosureBanner, BrandLogo, APP_URLS } from '@nexvrapay/ui';
+import {
+  StatusBadge,
+  NonCustodialDisclosureBanner,
+  APP_URLS,
+  AppShell,
+  Alert,
+  Button,
+  Icons,
+  MetricCard,
+  PageHeader,
+  NEXVRA_COLORS,
+  NexvraThemeMode,
+  SidebarNavGroup
+} from '@nexvrapay/ui';
 import { PaymentStatus } from '@nexvrapay/shared-types';
 import {
   ApiResponse,
@@ -14,6 +27,11 @@ import {
   EmailActionLinkState,
   captureAndStripEmailActionToken
 } from './components/EmailActionLinkScreen';
+import { AuthLayout } from './components/AuthLayout';
+import {
+  EmailVerificationPendingScreen,
+  VerificationDeliveryStatus
+} from './components/EmailVerificationPendingScreen';
 
 const API_BASE = APP_URLS.api;
 
@@ -22,6 +40,8 @@ interface UserSession {
   email: string;
   merchantId: string;
   role: string;
+  emailVerified?: boolean;
+  emailVerificationRequired?: boolean;
 }
 
 interface PaymentItem {
@@ -361,7 +381,12 @@ function MerchantDashboardApp() {
   const [isCheckingAuth, setIsCheckingAuth] = useState<boolean>(true);
 
   // Auth form states
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [authMode, setAuthMode] = useState<'login' | 'register' | 'forgot'>('login');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [forgotSentMessage, setForgotSentMessage] = useState<string | null>(null);
+  const [pendingVerifyStatus, setPendingVerifyStatus] = useState<VerificationDeliveryStatus>('UNKNOWN');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [merchantName, setMerchantName] = useState('');
@@ -433,6 +458,18 @@ function MerchantDashboardApp() {
   // Onboarding status (Phase 4B)
   const [onboardingStatus, setOnboardingStatus] = useState<MerchantOnboardingStatusDto | null>(null);
   const [resendingEmailVerification, setResendingEmailVerification] = useState(false);
+
+  // Theme preference (non-sensitive UI preference only)
+  const [themeMode, setThemeMode] = useState<NexvraThemeMode>(() =>
+    localStorage.getItem('nexvra_theme') === 'dark' ? 'dark' : 'light'
+  );
+  const toggleThemeMode = () => {
+    setThemeMode((prev) => {
+      const next = prev === 'dark' ? 'light' : 'dark';
+      localStorage.setItem('nexvra_theme', next);
+      return next;
+    });
+  };
 
   // One-time email action link token (?verifyEmailToken= / ?resetPasswordToken=) held in memory only
   const [emailActionLink, setEmailActionLink] = useState<EmailActionLinkState | null>(() =>
@@ -1817,6 +1854,7 @@ function MerchantDashboardApp() {
   // Process Gmail OAuth callback after session restoration completes
   useEffect(() => {
     if (isCheckingAuth || oauthProcessed) return undefined;
+    if (accessToken && (!user || (user.emailVerificationRequired && !user.emailVerified))) return undefined;
     if (!pendingOAuth.status && !pendingOAuth.error && !pendingOAuth.isGmailCallbackPath) {
       return undefined;
     }
@@ -1867,7 +1905,7 @@ function MerchantDashboardApp() {
       cleanBrowserUrl();
     }
     return undefined;
-  }, [isCheckingAuth, oauthProcessed, pendingOAuth, accessToken, fetchGmailStatus, showFeedback]);
+  }, [isCheckingAuth, oauthProcessed, pendingOAuth, accessToken, user, fetchGmailStatus, showFeedback]);
 
   // Initial session restoration on mount
   useEffect(() => {
@@ -1877,18 +1915,41 @@ function MerchantDashboardApp() {
       const storedToken = localStorage.getItem('rgs_access_token');
       if (storedToken) {
         try {
-          const res = await fetch(`${API_BASE}/api/v1/merchant/profile`, {
+          const meRes = await fetch(`${API_BASE}/api/v1/auth/me`, {
             headers: { Authorization: `Bearer ${storedToken}` },
             credentials: 'include'
           });
-          if (res.ok) {
-            const json: ApiResponse<{ merchant: MerchantProfile }> = await res.json();
-            if (isMounted && json.success && json.data?.merchant) {
+          if (meRes.ok) {
+            const meJson = await meRes.json();
+            if (isMounted && meJson.success && meJson.data) {
+              const meUser: UserSession = {
+                userId: meJson.data.id || meJson.data.userId,
+                email: meJson.data.email,
+                merchantId: meJson.data.merchantId,
+                role: meJson.data.role,
+                emailVerified: Boolean(meJson.data.emailVerified),
+                emailVerificationRequired: Boolean(meJson.data.emailVerificationRequired)
+              };
               setAccessToken(storedToken);
-              setProfile(json.data.merchant);
-              setEditVpa(json.data.merchant.upiConfig.vpa);
-              setEditBusinessName(json.data.merchant.upiConfig.businessName);
-              setEditAccepting(json.data.merchant.upiConfig.isAcceptingPayments ?? true);
+              setUser(meUser);
+              localStorage.setItem('rgs_user', JSON.stringify(meUser));
+
+              const needsVerification = meUser.emailVerificationRequired === true && meUser.emailVerified !== true;
+              if (!needsVerification) {
+                const res = await fetch(`${API_BASE}/api/v1/merchant/profile`, {
+                  headers: { Authorization: `Bearer ${storedToken}` },
+                  credentials: 'include'
+                });
+                if (res.ok) {
+                  const json: ApiResponse<{ merchant: MerchantProfile }> = await res.json();
+                  if (isMounted && json.success && json.data?.merchant) {
+                    setProfile(json.data.merchant);
+                    setEditVpa(json.data.merchant.upiConfig.vpa);
+                    setEditBusinessName(json.data.merchant.upiConfig.businessName);
+                    setEditAccepting(json.data.merchant.upiConfig.isAcceptingPayments ?? true);
+                  }
+                }
+              }
               setIsCheckingAuth(false);
               return;
             }
@@ -1906,27 +1967,48 @@ function MerchantDashboardApp() {
           credentials: 'include'
         });
         if (refreshRes.ok) {
-          const refreshJson: ApiResponse<{ accessToken: string }> = await refreshRes.json();
+          const refreshJson: ApiResponse<{ accessToken: string; user?: any }> = await refreshRes.json();
           const newAccess = refreshJson.data?.accessToken;
           if (isMounted && refreshJson.success && newAccess) {
-            setAccessToken(newAccess);
-            localStorage.setItem('rgs_access_token', newAccess);
-
-            const profileRes = await fetch(`${API_BASE}/api/v1/merchant/profile`, {
-              headers: { Authorization: `Bearer ${newAccess}` },
-              credentials: 'include'
-            });
-            if (profileRes.ok) {
-              const profileJson: ApiResponse<{ merchant: MerchantProfile }> = await profileRes.json();
-              if (profileJson.success && profileJson.data?.merchant) {
-                setProfile(profileJson.data.merchant);
-                setEditVpa(profileJson.data.merchant.upiConfig.vpa);
-                setEditBusinessName(profileJson.data.merchant.upiConfig.businessName);
-                setEditAccepting(profileJson.data.merchant.upiConfig.isAcceptingPayments ?? true);
+            let meUser: UserSession | null = null;
+            if (refreshJson.data?.user) {
+              meUser = {
+                userId: refreshJson.data.user.id || refreshJson.data.user.userId,
+                email: refreshJson.data.user.email,
+                merchantId: refreshJson.data.user.merchantId,
+                role: refreshJson.data.user.role,
+                emailVerified: Boolean(refreshJson.data.user.emailVerified),
+                emailVerificationRequired: Boolean(refreshJson.data.user.emailVerificationRequired)
+              };
+            } else {
+              const meRes = await fetch(`${API_BASE}/api/v1/auth/me`, {
+                headers: { Authorization: `Bearer ${newAccess}` },
+                credentials: 'include'
+              });
+              if (meRes.ok) {
+                const meJson = await meRes.json();
+                if (meJson.success && meJson.data) {
+                  meUser = {
+                    userId: meJson.data.id || meJson.data.userId,
+                    email: meJson.data.email,
+                    merchantId: meJson.data.merchantId,
+                    role: meJson.data.role,
+                    emailVerified: Boolean(meJson.data.emailVerified),
+                    emailVerificationRequired: Boolean(meJson.data.emailVerificationRequired)
+                  };
+                }
               }
             }
-            setIsCheckingAuth(false);
-            return;
+
+            if (isMounted && meUser) {
+              setAccessToken(newAccess);
+              localStorage.setItem('rgs_access_token', newAccess);
+              setUser(meUser);
+              localStorage.setItem('rgs_user', JSON.stringify(meUser));
+
+              setIsCheckingAuth(false);
+              return;
+            }
           }
         }
       } catch {
@@ -1950,9 +2032,15 @@ function MerchantDashboardApp() {
     };
   }, []);
 
+  // Derived flag: true strictly when backend requires verification for this session and it is unverified
+  const isEmailVerificationPending = Boolean(
+    accessToken && user?.emailVerificationRequired === true && user?.emailVerified !== true
+  );
+
   // Load dashboard dataset only after initial session verification has concluded
+  // and the account is NOT gated behind mandatory email verification.
   useEffect(() => {
-    if (!isCheckingAuth && accessToken) {
+    if (!isCheckingAuth && accessToken && user && !isEmailVerificationPending) {
       fetchProfile();
       fetchPayments();
       fetchGmailStatus();
@@ -1970,18 +2058,18 @@ function MerchantDashboardApp() {
         fetchAnalytics();
       }
     }
-  }, [activeEnv, activeTab, isCheckingAuth, accessToken, fetchProfile, fetchPayments, fetchGmailStatus, fetchEvidence, fetchTemplates, fetchBankAccounts, fetchDevices, fetchNotificationSources, fetchReconciliationCases, fetchPaymentLinks, fetchApiKeys, fetchWebhooks, fetchOnboardingStatus]);
+  }, [activeEnv, activeTab, isCheckingAuth, accessToken, user, isEmailVerificationPending, fetchProfile, fetchPayments, fetchGmailStatus, fetchEvidence, fetchTemplates, fetchBankAccounts, fetchDevices, fetchNotificationSources, fetchReconciliationCases, fetchPaymentLinks, fetchApiKeys, fetchWebhooks, fetchOnboardingStatus]);
 
   // Refetch when tab changes
   useEffect(() => {
-    if (!isCheckingAuth && accessToken) {
+    if (!isCheckingAuth && accessToken && user && !isEmailVerificationPending) {
       if (activeTab === 'analytics') fetchAnalytics();
       else if (activeTab === 'reconciliation') fetchReconciliationCases();
       else if (activeTab === 'payment-links') fetchPaymentLinks();
       else if (activeTab === 'api-keys') fetchApiKeys();
       else if (activeTab === 'webhooks') fetchWebhooks();
     }
-  }, [isCheckingAuth, accessToken, activeTab, fetchAnalytics, fetchReconciliationCases, fetchPaymentLinks, fetchApiKeys, fetchWebhooks]);
+  }, [isCheckingAuth, accessToken, user, isEmailVerificationPending, activeTab, fetchAnalytics, fetchReconciliationCases, fetchPaymentLinks, fetchApiKeys, fetchWebhooks]);
 
   const handleConnectGmail = async () => {
     setLoadingGmail(true);
@@ -2037,12 +2125,67 @@ function MerchantDashboardApp() {
     }
   };
 
+  // Handle Forgot Password request (anti-enumeration safe)
+  const handleForgotPasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (authLoading) return;
+    setAuthError(null);
+    setForgotSentMessage(null);
+    const trimmedEmail = email.trim().toLowerCase();
+    if (!trimmedEmail) {
+      setAuthError('Please enter your registered email address.');
+      return;
+    }
+    setAuthLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/v1/auth/forgot-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: trimmedEmail })
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) {
+        setAuthError(json?.error?.message || 'Unable to process password reset request right now.');
+        return;
+      }
+      setForgotSentMessage(
+        json?.data?.message ||
+          'If an account exists for that email address, a password reset link has been sent. Please check your inbox and spam folder.'
+      );
+    } catch {
+      setAuthError('Unable to connect to the API server. Please check your network connection.');
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
   // Handle Login & Registration with Robust Credential Extraction
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (authLoading) return; // Prevent duplicate concurrent submissions
 
     setAuthError(null);
+    setForgotSentMessage(null);
+
+    if (authMode === 'register') {
+      if (!merchantName.trim()) {
+        setAuthError('Please enter your business or merchant name.');
+        return;
+      }
+      if (password.length < 8) {
+        setAuthError('Password must be at least 8 characters long.');
+        return;
+      }
+      if (password !== confirmPassword) {
+        setAuthError('Passwords do not match. Please re-enter your confirmation password.');
+        return;
+      }
+      if (!acceptedTerms) {
+        setAuthError('Please accept the Terms of Service and Privacy Policy to create an account.');
+        return;
+      }
+    }
+
     setAuthLoading(true);
 
     try {
@@ -2073,26 +2216,43 @@ function MerchantDashboardApp() {
         return;
       }
 
-      // Backend returns { user, merchant, tokens: { accessToken, refreshToken, expiresIn } }
+      // Backend returns { user, merchant, tokens: { accessToken, refreshToken, expiresIn }, emailVerification? }
       const newAccess = json.data?.tokens?.accessToken || (json.data as any)?.accessToken;
       const userRaw = json.data?.user;
       const merchantRaw = json.data?.merchant;
+      const emailVerification = json.data?.emailVerification;
 
       if (newAccess && userRaw) {
-        // Establish authenticated session immediately
+        const isVerified = Boolean(userRaw.emailVerified);
+        const verificationRequired = Boolean(userRaw.emailVerificationRequired || emailVerification?.required);
         const sessionUser: UserSession = {
           userId: userRaw.id || userRaw.userId,
           email: userRaw.email,
           merchantId: userRaw.merchantId,
-          role: userRaw.role
+          role: userRaw.role,
+          emailVerified: isVerified,
+          emailVerificationRequired: verificationRequired
         };
+
+        if (emailVerification?.status) {
+          setPendingVerifyStatus(emailVerification.status as VerificationDeliveryStatus);
+        } else if (verificationRequired && !isVerified) {
+          setPendingVerifyStatus('UNKNOWN');
+        }
+
+        // Newly registered accounts default to Sandbox Mode
+        if (authMode === 'register' || (verificationRequired && !isVerified)) {
+          activeEnvRef.current = 'SANDBOX';
+          setActiveEnv('SANDBOX');
+          localStorage.setItem('nexvra_env', 'SANDBOX');
+        }
 
         setAccessToken(newAccess);
         setUser(sessionUser);
         localStorage.setItem('rgs_access_token', newAccess);
         localStorage.setItem('rgs_user', JSON.stringify(sessionUser));
 
-        if (merchantRaw) {
+        if (merchantRaw && !(verificationRequired && !isVerified)) {
           setProfile(merchantRaw);
           setEditVpa(merchantRaw.upiConfig?.vpa || '');
           setEditBusinessName(merchantRaw.upiConfig?.businessName || '');
@@ -2101,11 +2261,16 @@ function MerchantDashboardApp() {
 
         // Reset sensitive input fields
         setPassword('');
+        setConfirmPassword('');
+        setShowPassword(false);
+        setAcceptedTerms(false);
         setEmail('');
         setMerchantName('');
         setUpiVpa('');
 
-        if (authMode === 'register') {
+        if (verificationRequired && !isVerified) {
+          // Do not show generic dashboard welcome while verification screen is pending
+        } else if (authMode === 'register') {
           showFeedback('success', `Welcome to NexvraPay, ${merchantRaw?.name || sessionUser.email}! Your merchant account has been created.`);
         } else {
           showFeedback('success', `Welcome back, ${merchantRaw?.name || sessionUser.email}! Signed in successfully.`);
@@ -2114,6 +2279,7 @@ function MerchantDashboardApp() {
         // Registration succeeded without returning immediate session tokens
         setAuthMode('login');
         setPassword('');
+        setConfirmPassword('');
         showFeedback('success', 'Account created successfully! Please sign in with your credentials.');
       } else {
         setAuthError('Sign in response did not contain valid access credentials.');
@@ -2296,6 +2462,32 @@ function MerchantDashboardApp() {
     setTimeout(() => setCopiedText(null), 2000);
   };
 
+  const refreshCurrentUser = useCallback(async () => {
+    if (!accessToken) return;
+    try {
+      const meRes = await authFetch(`${API_BASE}/api/v1/auth/me`);
+      const meJson = await meRes.json().catch(() => null);
+      if (meRes.ok && meJson?.success && meJson.data) {
+        const updatedUser: UserSession = {
+          userId: meJson.data.id || meJson.data.userId,
+          email: meJson.data.email,
+          merchantId: meJson.data.merchantId,
+          role: meJson.data.role,
+          emailVerified: Boolean(meJson.data.emailVerified),
+          emailVerificationRequired: Boolean(meJson.data.emailVerificationRequired)
+        };
+        setUser(updatedUser);
+        localStorage.setItem('rgs_user', JSON.stringify(updatedUser));
+        if (updatedUser.emailVerified) {
+          fetchProfile();
+          fetchOnboardingStatus();
+        }
+      }
+    } catch {
+      // Keep current session state on transient network failure
+    }
+  }, [accessToken, authFetch, fetchProfile, fetchOnboardingStatus]);
+
   // ---------------- EMAIL VERIFICATION / PASSWORD RESET LINK ----------------
   if (emailActionLink) {
     return (
@@ -2305,8 +2497,7 @@ function MerchantDashboardApp() {
         isAuthenticated={Boolean(accessToken)}
         onVerificationSuccess={() => {
           if (accessToken) {
-            fetchProfile();
-            fetchOnboardingStatus();
+            void refreshCurrentUser();
           }
         }}
         onPasswordResetSuccess={() => {
@@ -2323,130 +2514,342 @@ function MerchantDashboardApp() {
   // ---------------- INITIAL AUTH CHECK LOADING ----------------
   if (isCheckingAuth) {
     return (
-      <div style={{ fontFamily: 'system-ui, -apple-system, sans-serif', maxWidth: '440px', margin: '96px auto', textAlign: 'center', padding: '0 16px' }}>
-        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '12px' }}>
-          <BrandLogo variant="combined" size="lg" theme="light" />
+      <AuthLayout
+        title="Restoring Session"
+        subtitle="Checking your merchant authentication status..."
+        theme={themeMode}
+        onToggleTheme={toggleThemeMode}
+      >
+        <div style={{ padding: '24px 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px' }}>
+          <div style={{ width: '30px', height: '30px', border: '3px solid #E5E7EB', borderTopColor: '#2563EB', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
+          <style>{`@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }`}</style>
         </div>
-        <p style={{ color: '#6B7280', fontSize: '14px', marginTop: '8px' }}>Restoring merchant session...</p>
-        <div style={{ marginTop: '24px', display: 'flex', justifyContent: 'center' }}>
-          <div style={{ width: '28px', height: '28px', border: '3px solid #E5E7EB', borderTopColor: '#2563EB', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
-        </div>
-        <style>{`@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }`}</style>
-      </div>
+      </AuthLayout>
     );
   }
 
   // ---------------- AUTHENTICATION VIEW ----------------
   if (!accessToken) {
-    return (
-      <div style={{ fontFamily: 'system-ui, -apple-system, sans-serif', maxWidth: '440px', margin: '48px auto', padding: '0 16px' }}>
-        <style>{`@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }`}</style>
-        <div style={{ textAlign: 'center', marginBottom: '24px' }}>
-          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '8px' }}>
-            <BrandLogo variant="combined" size="lg" theme="light" />
-          </div>
-          <p style={{ color: '#4B5563', fontSize: '14px', marginTop: '4px' }}>Merchant Portal & UPI Payment Engine</p>
-        </div>
+    const authPalette = themeMode === 'dark' ? NEXVRA_COLORS.dark : NEXVRA_COLORS.light;
+    const authAccent = themeMode === 'dark' ? '#60A5FA' : NEXVRA_COLORS.primary;
+    const inputStyle: React.CSSProperties = {
+      width: '100%',
+      padding: '10px 12px',
+      border: `1px solid ${authPalette.border}`,
+      borderRadius: '8px',
+      fontSize: '14px',
+      boxSizing: 'border-box',
+      backgroundColor: authLoading ? authPalette.surfaceAlt : authPalette.surface,
+      color: authPalette.text
+    };
+    const labelStyle: React.CSSProperties = {
+      display: 'block',
+      fontSize: '13px',
+      fontWeight: 600,
+      color: authPalette.textSecondary,
+      marginBottom: '5px'
+    };
+    const hasMinLength = password.length >= 8;
+    const passwordsMatch = confirmPassword.length > 0 && password === confirmPassword;
 
-        {/* Global Feedback Toast in Auth View */}
+    const authTitle =
+      authMode === 'login'
+        ? 'Sign in to NexvraPay'
+        : authMode === 'register'
+          ? 'Create your merchant account'
+          : 'Reset your password';
+    const authSubtitle =
+      authMode === 'login'
+        ? 'Access your non-custodial UPI dashboard, Sandbox, and API keys.'
+        : authMode === 'register'
+          ? 'Verify your email to start immediately in isolated Sandbox Mode.'
+          : 'Enter your registered email address to receive a password reset link.';
+
+    return (
+      <AuthLayout
+        title={authTitle}
+        subtitle={authSubtitle}
+        theme={themeMode}
+        onToggleTheme={toggleThemeMode}
+      >
+        <style>{`@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }`}</style>
+
         {feedback && (
-          <div style={{ padding: '12px 16px', borderRadius: '8px', marginBottom: '16px', fontSize: '14px', fontWeight: 500, background: feedback.type === 'success' ? '#DEF7EC' : '#FDE8E8', color: feedback.type === 'success' ? '#03543F' : '#9B1C1C', border: `1px solid ${feedback.type === 'success' ? '#31C48D' : '#F98080'}` }}>
-            {feedback.message}
+          <div style={{ marginBottom: '16px' }}>
+            <Alert variant={feedback.type === 'success' ? 'success' : 'error'}>{feedback.message}</Alert>
           </div>
         )}
 
-        <div style={{ background: '#FFFFFF', padding: '24px', borderRadius: '12px', border: '1px solid #E5E7EB', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)' }}>
-          {/* Tabs */}
-          <div style={{ display: 'flex', borderBottom: '1px solid #E5E7EB', marginBottom: '20px' }}>
+        {/* Mode tabs (Sign In / Register) */}
+        {authMode !== 'forgot' && (
+          <div style={{ display: 'flex', borderBottom: `1px solid ${authPalette.border}`, marginBottom: '18px' }}>
             <button
-              onClick={() => { if (!authLoading) { setAuthMode('login'); setAuthError(null); } }}
+              type="button"
+              onClick={() => { if (!authLoading) { setAuthMode('login'); setAuthError(null); setForgotSentMessage(null); } }}
               disabled={authLoading}
-              style={{ flex: 1, padding: '10px', background: 'none', border: 'none', borderBottom: authMode === 'login' ? '2px solid #2563EB' : 'none', fontWeight: authMode === 'login' ? 700 : 500, color: authMode === 'login' ? '#2563EB' : '#6B7280', cursor: authLoading ? 'not-allowed' : 'pointer' }}
+              style={{
+                flex: 1,
+                padding: '10px',
+                background: 'none',
+                border: 'none',
+                borderBottom: authMode === 'login' ? `2px solid ${NEXVRA_COLORS.primary}` : '2px solid transparent',
+                fontWeight: authMode === 'login' ? 700 : 500,
+                color: authMode === 'login' ? NEXVRA_COLORS.primary : authPalette.textMuted,
+                cursor: authLoading ? 'not-allowed' : 'pointer',
+                fontSize: '14px'
+              }}
             >
-              Merchant Sign In
+              Sign In
             </button>
             <button
-              onClick={() => { if (!authLoading) { setAuthMode('register'); setAuthError(null); } }}
+              type="button"
+              onClick={() => { if (!authLoading) { setAuthMode('register'); setAuthError(null); setForgotSentMessage(null); } }}
               disabled={authLoading}
-              style={{ flex: 1, padding: '10px', background: 'none', border: 'none', borderBottom: authMode === 'register' ? '2px solid #2563EB' : 'none', fontWeight: authMode === 'register' ? 700 : 500, color: authMode === 'register' ? '#2563EB' : '#6B7280', cursor: authLoading ? 'not-allowed' : 'pointer' }}
+              style={{
+                flex: 1,
+                padding: '10px',
+                background: 'none',
+                border: 'none',
+                borderBottom: authMode === 'register' ? `2px solid ${NEXVRA_COLORS.primary}` : '2px solid transparent',
+                fontWeight: authMode === 'register' ? 700 : 500,
+                color: authMode === 'register' ? NEXVRA_COLORS.primary : authPalette.textMuted,
+                cursor: authLoading ? 'not-allowed' : 'pointer',
+                fontSize: '14px'
+              }}
             >
-              Register Account
+              Register
             </button>
           </div>
+        )}
 
-          {authError && (
-            <div style={{ padding: '10px 14px', background: '#FEE2E2', border: '1px solid #F87171', borderRadius: '6px', color: '#991B1B', fontSize: '13px', marginBottom: '16px' }}>
-              {authError}
+        {authError && (
+          <div style={{ marginBottom: '14px' }}>
+            <Alert variant="error">{authError}</Alert>
+          </div>
+        )}
+
+        {authMode === 'forgot' ? (
+          <form onSubmit={handleForgotPasswordSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            {forgotSentMessage && (
+              <Alert variant="success">{forgotSentMessage}</Alert>
+            )}
+            <div>
+              <label style={labelStyle}>Registered Email</label>
+              <input
+                type="email"
+                required
+                disabled={authLoading}
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="merchant@example.com"
+                style={inputStyle}
+              />
             </div>
-          )}
-
+            <button
+              type="submit"
+              disabled={authLoading}
+              style={{
+                marginTop: '4px',
+                padding: '11px',
+                background: authLoading ? '#93C5FD' : NEXVRA_COLORS.primary,
+                color: '#FFF',
+                border: 'none',
+                borderRadius: '8px',
+                fontWeight: 700,
+                fontSize: '14px',
+                cursor: authLoading ? 'not-allowed' : 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px'
+              }}
+            >
+              {authLoading && (
+                <span style={{ display: 'inline-block', width: '14px', height: '14px', border: '2px solid #ffffff', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
+              )}
+              {authLoading ? 'Sending link...' : 'Send Reset Link'}
+            </button>
+            <button
+              type="button"
+              onClick={() => { setAuthMode('login'); setAuthError(null); setForgotSentMessage(null); }}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: authAccent,
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  padding: '4px'
+                }}
+            >
+              ← Back to Sign In
+            </button>
+          </form>
+        ) : (
           <form onSubmit={handleAuthSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
             {authMode === 'register' && (
               <>
                 <div>
-                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#374151', marginBottom: '4px' }}>Business / Merchant Name</label>
+                  <label style={labelStyle}>Business / Merchant Name</label>
                   <input
                     type="text"
                     required
                     disabled={authLoading}
+                    autoComplete="organization"
                     value={merchantName}
                     onChange={(e) => setMerchantName(e.target.value)}
                     placeholder="e.g. Acme Retail Pvt Ltd"
-                    style={{ width: '100%', padding: '9px 12px', border: '1px solid #D1D5DB', borderRadius: '6px', fontSize: '14px', boxSizing: 'border-box', backgroundColor: authLoading ? '#F9FAFB' : '#FFFFFF' }}
+                    style={inputStyle}
                   />
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#374151', marginBottom: '4px' }}>Your UPI ID (VPA)</label>
+                  <label style={labelStyle}>UPI ID (VPA) <span style={{ fontWeight: 400, color: authPalette.textMuted }}>(Optional for Sandbox)</span></label>
                   <input
                     type="text"
                     disabled={authLoading}
                     value={upiVpa}
                     onChange={(e) => setUpiVpa(e.target.value)}
-                    placeholder="e.g. yourname@okhdfcbank (optional for Sandbox)"
-                    style={{ width: '100%', padding: '9px 12px', border: '1px solid #D1D5DB', borderRadius: '6px', fontSize: '14px', boxSizing: 'border-box', backgroundColor: authLoading ? '#F9FAFB' : '#FFFFFF' }}
+                    placeholder="e.g. yourname@okhdfcbank"
+                    style={inputStyle}
                   />
-                  <span style={{ fontSize: '11px', color: '#6B7280' }}>Optional during signup — you can start in Sandbox Mode immediately and configure UPI later for Live Mode.</span>
+                  <span style={{ display: 'block', marginTop: '4px', fontSize: '11px', color: authPalette.textMuted }}>
+                    You can configure your UPI ID later when applying for Live Mode.
+                  </span>
                 </div>
               </>
             )}
 
             <div>
-              <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#374151', marginBottom: '4px' }}>Work Email</label>
+              <label style={labelStyle}>Work Email</label>
               <input
                 type="email"
                 required
                 disabled={authLoading}
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="merchant@example.com"
-                style={{ width: '100%', padding: '9px 12px', border: '1px solid #D1D5DB', borderRadius: '6px', fontSize: '14px', boxSizing: 'border-box', backgroundColor: authLoading ? '#F9FAFB' : '#FFFFFF' }}
+                style={inputStyle}
               />
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#374151', marginBottom: '4px' }}>Password</label>
-              <input
-                type="password"
-                required
-                disabled={authLoading}
-                minLength={8}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="At least 8 characters"
-                style={{ width: '100%', padding: '9px 12px', border: '1px solid #D1D5DB', borderRadius: '6px', fontSize: '14px', boxSizing: 'border-box', backgroundColor: authLoading ? '#F9FAFB' : '#FFFFFF' }}
-              />
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '5px' }}>
+                <label style={{ ...labelStyle, marginBottom: 0 }}>Password</label>
+                {authMode === 'login' && (
+                  <button
+                    type="button"
+                    onClick={() => { setAuthMode('forgot'); setAuthError(null); setForgotSentMessage(null); }}
+                    style={{ background: 'none', border: 'none', color: authAccent, fontSize: '12px', fontWeight: 600, cursor: 'pointer', padding: 0 }}
+                  >
+                    Forgot password?
+                  </button>
+                )}
+              </div>
+              <div style={{ position: 'relative' }}>
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  disabled={authLoading}
+                  autoComplete={authMode === 'login' ? 'current-password' : 'new-password'}
+                  minLength={8}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="At least 8 characters"
+                  style={{ ...inputStyle, paddingRight: '64px' }}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  style={{
+                    position: 'absolute',
+                    right: '8px',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    background: 'none',
+                    border: 'none',
+                    color: authPalette.textMuted,
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    padding: '4px 6px'
+                  }}
+                >
+                  {showPassword ? 'Hide' : 'Show'}
+                </button>
+              </div>
             </div>
+
+            {authMode === 'register' && (
+              <>
+                <div>
+                  <label style={labelStyle}>Confirm Password</label>
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    disabled={authLoading}
+                    autoComplete="new-password"
+                    minLength={8}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Re-enter your password"
+                    style={inputStyle}
+                  />
+                </div>
+
+                <div style={{ fontSize: '12px', color: authPalette.textMuted, display: 'flex', flexDirection: 'column', gap: '3px', padding: '8px 10px', borderRadius: '8px', background: authPalette.surfaceAlt, border: `1px solid ${authPalette.border}` }}>
+                  <span style={{ color: hasMinLength ? '#16A34A' : authPalette.textMuted }}>
+                    {hasMinLength ? '✓' : '○'} At least 8 characters
+                  </span>
+                  <span style={{ color: passwordsMatch ? '#16A34A' : authPalette.textMuted }}>
+                    {passwordsMatch ? '✓' : '○'} Passwords match
+                  </span>
+                </div>
+
+                <label style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', fontSize: '12px', color: authPalette.textSecondary, cursor: 'pointer', lineHeight: 1.4 }}>
+                  <input
+                    type="checkbox"
+                    checked={acceptedTerms}
+                    disabled={authLoading}
+                    onChange={(e) => setAcceptedTerms(e.target.checked)}
+                    style={{ marginTop: '2px' }}
+                  />
+                  <span>
+                    I agree to the{' '}
+                    <a
+                      href={`${APP_URLS.website}/terms`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{ color: themeMode === 'dark' ? '#60A5FA' : NEXVRA_COLORS.primary, textDecoration: 'underline' }}
+                    >
+                      Terms of Service
+                    </a>{' '}
+                    and{' '}
+                    <a
+                      href={`${APP_URLS.website}/privacy`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{ color: themeMode === 'dark' ? '#60A5FA' : NEXVRA_COLORS.primary, textDecoration: 'underline' }}
+                    >
+                      Privacy Policy
+                    </a>.
+                  </span>
+                </label>
+              </>
+            )}
 
             <button
               type="submit"
               disabled={authLoading}
               style={{
-                marginTop: '8px',
+                marginTop: '6px',
                 padding: '11px',
-                background: authLoading ? '#93C5FD' : '#2563EB',
+                background: authLoading ? '#93C5FD' : NEXVRA_COLORS.primary,
                 color: '#FFF',
                 border: 'none',
-                borderRadius: '6px',
+                borderRadius: '8px',
                 fontWeight: 700,
                 fontSize: '14px',
                 cursor: authLoading ? 'not-allowed' : 'pointer',
@@ -2464,32 +2867,127 @@ function MerchantDashboardApp() {
                 : (authMode === 'login' ? 'Sign In to Dashboard' : 'Create Merchant Account')}
             </button>
           </form>
-        </div>
+        )}
+      </AuthLayout>
+    );
+  }
 
-        <div style={{ marginTop: '20px' }}>
-          <NonCustodialDisclosureBanner />
-        </div>
-      </div>
+  // ---------------- EMAIL VERIFICATION PENDING VIEW ----------------
+  if (isEmailVerificationPending && user) {
+    return (
+      <EmailVerificationPendingScreen
+        apiBase={API_BASE}
+        email={user.email}
+        initialStatus={pendingVerifyStatus}
+        theme={themeMode}
+        onToggleTheme={toggleThemeMode}
+        authFetch={authFetch}
+        onVerified={refreshCurrentUser}
+        onSignOut={handleLogout}
+      />
     );
   }
 
   // ---------------- AUTHENTICATED DASHBOARD ----------------
-  return (
-    <div style={{ fontFamily: 'system-ui, -apple-system, sans-serif', maxWidth: '1100px', margin: '24px auto', padding: '0 20px', color: '#111827' }}>
-      {/* Top Navbar */}
-      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #E5E7EB', paddingBottom: '16px', marginBottom: '16px' }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <BrandLogo variant="combined" size="md" theme="light" />
-            <span style={{ fontSize: '11px', background: '#DBEAFE', color: '#1E40AF', padding: '2px 8px', borderRadius: '12px', fontWeight: 700 }}>MERCHANT CONSOLE</span>
-          </div>
-          <p style={{ color: '#6B7280', fontSize: '13px', margin: '2px 0 0 0' }}>
-            Merchant: <strong>{profile?.name || user?.email}</strong> &bull; UPI: <strong>{profile?.upiConfig.vpa || 'Not Configured'}</strong>
-          </p>
-        </div>
+  const openReconCount = reconCases.filter((c) => c.status === 'OPEN' || c.status === 'INVESTIGATING').length;
+  const merchantTabLabels: Record<string, string> = {
+    overview: 'Payments & Evidence',
+    analytics: 'Analytics & Reports',
+    reconciliation: 'Reconciliation',
+    'payment-links': 'Payment Links',
+    'api-keys': 'API Keys',
+    webhooks: 'Webhooks',
+    'bank-accounts': 'Bank Accounts',
+    templates: 'Evidence Templates',
+    devices: 'Android Devices',
+    onboarding: 'Onboarding & Live',
+    legacy: 'Historical Transactions'
+  };
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <div style={{ display: 'inline-flex', background: '#F3F4F6', padding: '3px', borderRadius: '8px', border: '1px solid #E5E7EB' }}>
+  const handleMerchantNavSelect = (id: string) => {
+    setActiveTab(id as any);
+    if (id === 'analytics') fetchAnalytics();
+    else if (id === 'reconciliation') fetchReconciliationCases();
+    else if (id === 'payment-links') fetchPaymentLinks();
+    else if (id === 'api-keys') fetchApiKeys();
+    else if (id === 'webhooks') fetchWebhooks();
+    else if (id === 'bank-accounts') fetchBankAccounts();
+    else if (id === 'templates') fetchTemplates();
+    else if (id === 'devices') {
+      fetchDevices();
+      fetchNotificationSources();
+    } else if (id === 'onboarding') fetchOnboardingStatus();
+  };
+
+  const merchantNavGroups: SidebarNavGroup[] = [
+    {
+      title: 'Workspace',
+      items: [
+        { id: 'overview', label: 'Payments & Evidence', icon: Icons.payments },
+        { id: 'payment-links', label: 'Payment Links', icon: Icons.link, badge: paymentLinks.length || undefined },
+        { id: 'analytics', label: 'Analytics & Reports', icon: Icons.analytics },
+        { id: 'reconciliation', label: 'Reconciliation', icon: Icons.scale, badge: openReconCount || undefined }
+      ]
+    },
+    {
+      title: 'Developers',
+      items: [
+        { id: 'api-keys', label: 'API Keys', icon: Icons.key, badge: apiKeys.length || undefined },
+        { id: 'webhooks', label: 'Webhooks', icon: Icons.webhook, badge: webhookEndpoints.length || undefined },
+        { id: 'docs', label: 'Developer Docs', icon: Icons.book, href: APP_URLS.developerPortal, external: true }
+      ]
+    },
+    {
+      title: 'Integrations',
+      items: [
+        { id: 'bank-accounts', label: 'Bank Accounts', icon: Icons.bank, badge: bankAccounts.length || undefined },
+        { id: 'templates', label: 'Evidence Templates', icon: Icons.fileText, badge: templates.length || undefined },
+        { id: 'devices', label: 'Android Devices', icon: Icons.phone, badge: devices.length || undefined }
+      ]
+    },
+    {
+      title: 'Settings',
+      items: [
+        { id: 'onboarding', label: 'Onboarding & Live', icon: Icons.rocket },
+        { id: 'legacy', label: 'Historical', icon: Icons.history }
+      ]
+    }
+  ];
+
+  const resetEnvCollections = () => {
+    setPayments([]);
+    setPaymentLinks([]);
+    setEvidenceList([]);
+    setSelectedPayment(null);
+    setAnalyticsSummary(null);
+    setAnalyticsTimeseries(null);
+    setWebhookEndpoints([]);
+    setWebhookDeliveries([]);
+    setReconCases([]);
+  };
+
+  return (
+    <AppShell
+      brandSubtitle="Merchant"
+      identityName={profile?.name || user?.email || 'Merchant Account'}
+      identitySubtext={`UPI: ${profile?.upiConfig.vpa || 'Not Configured'}`}
+      groups={merchantNavGroups}
+      activeId={activeTab}
+      onSelect={handleMerchantNavSelect}
+      theme={themeMode}
+      onToggleTheme={toggleThemeMode}
+      headerLeft={
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
+          <span style={{ color: '#64748B' }}>Merchant</span>
+          <span style={{ color: '#CBD5E1' }}>/</span>
+          <strong style={{ color: themeMode === 'dark' ? '#F8FAFC' : '#0F172A' }}>
+            {merchantTabLabels[activeTab] || 'Overview'}
+          </strong>
+        </div>
+      }
+      headerRight={
+        <>
+          <div style={{ display: 'inline-flex', background: themeMode === 'dark' ? '#162238' : '#F1F5F9', padding: 3, borderRadius: 8, border: `1px solid ${themeMode === 'dark' ? '#1E293B' : '#E2E8F0'}` }}>
             <button
               type="button"
               onClick={() => {
@@ -2497,26 +2995,18 @@ function MerchantDashboardApp() {
                   localStorage.setItem('nexvra_env', 'SANDBOX');
                   activeEnvRef.current = 'SANDBOX';
                   setActiveEnv('SANDBOX');
-                  setPayments([]);
-                  setPaymentLinks([]);
-                  setEvidenceList([]);
-                  setSelectedPayment(null);
-                  setAnalyticsSummary(null);
-                  setAnalyticsTimeseries(null);
-                  setWebhookEndpoints([]);
-                  setWebhookDeliveries([]);
-                  setReconCases([]);
+                  resetEnvCollections();
                 }
               }}
               style={{
                 padding: '5px 10px',
-                borderRadius: '6px',
+                borderRadius: 6,
                 border: 'none',
-                fontSize: '12px',
+                fontSize: 12,
                 fontWeight: 700,
                 cursor: 'pointer',
                 background: activeEnv === 'SANDBOX' ? '#FEF3C7' : 'transparent',
-                color: activeEnv === 'SANDBOX' ? '#92400E' : '#6B7280'
+                color: activeEnv === 'SANDBOX' ? '#92400E' : '#64748B'
               }}
             >
               Test Mode
@@ -2528,301 +3018,66 @@ function MerchantDashboardApp() {
                   localStorage.setItem('nexvra_env', 'PRODUCTION');
                   activeEnvRef.current = 'PRODUCTION';
                   setActiveEnv('PRODUCTION');
-                  setPayments([]);
-                  setPaymentLinks([]);
-                  setEvidenceList([]);
-                  setSelectedPayment(null);
-                  setAnalyticsSummary(null);
-                  setAnalyticsTimeseries(null);
-                  setWebhookEndpoints([]);
-                  setWebhookDeliveries([]);
-                  setReconCases([]);
+                  resetEnvCollections();
                 }
               }}
               style={{
                 padding: '5px 10px',
-                borderRadius: '6px',
+                borderRadius: 6,
                 border: 'none',
-                fontSize: '12px',
+                fontSize: 12,
                 fontWeight: 700,
                 cursor: 'pointer',
                 background: activeEnv === 'PRODUCTION' ? '#DBEAFE' : 'transparent',
-                color: activeEnv === 'PRODUCTION' ? '#1E40AF' : '#6B7280'
+                color: activeEnv === 'PRODUCTION' ? '#1E40AF' : '#64748B'
               }}
             >
               Live Mode
             </button>
           </div>
-          <span style={{ fontSize: '13px', color: '#4B5563' }}>{user?.email}</span>
+          <span style={{ fontSize: 12, color: themeMode === 'dark' ? '#CBD5E1' : '#475569' }}>{user?.email}</span>
           <button
+            type="button"
             onClick={handleLogout}
-            style={{ padding: '7px 14px', background: '#F3F4F6', color: '#374151', border: '1px solid #D1D5DB', borderRadius: '6px', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}
+            style={{
+              padding: '6px 12px',
+              background: themeMode === 'dark' ? '#162238' : '#FFFFFF',
+              color: themeMode === 'dark' ? '#F8FAFC' : '#334155',
+              border: `1px solid ${themeMode === 'dark' ? '#334155' : '#CBD5E1'}`,
+              borderRadius: 6,
+              fontSize: 12,
+              fontWeight: 600,
+              cursor: 'pointer'
+            }}
           >
             Sign Out
           </button>
+        </>
+      }
+      footer={
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <NonCustodialDisclosureBanner />
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+            <span>© {new Date().getFullYear()} NexvraPay</span>
+            <div style={{ display: 'flex', gap: 14 }}>
+              <a href={`${APP_URLS.website}/privacy`} target="_blank" rel="noopener noreferrer" style={{ color: '#64748B', textDecoration: 'none' }}>Privacy</a>
+              <a href={`${APP_URLS.website}/terms`} target="_blank" rel="noopener noreferrer" style={{ color: '#64748B', textDecoration: 'none' }}>Terms</a>
+              <a href={APP_URLS.developerPortal} target="_blank" rel="noopener noreferrer" style={{ color: '#2563EB', textDecoration: 'none' }}>Documentation</a>
+            </div>
+          </div>
         </div>
-      </header>
-
+      }
+    >
       {activeEnv === 'SANDBOX' && (
-        <div style={{ marginBottom: '16px', padding: '10px 14px', background: '#FFFBEB', border: '1px solid #F59E0B', borderRadius: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13px', color: '#92400E' }}>
+        <div style={{ marginBottom: 16, padding: '10px 14px', background: '#FFFBEB', border: '1px solid #F59E0B', borderRadius: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13, color: '#92400E', gap: 10, flexWrap: 'wrap' }}>
           <span>
             <strong>TEST MODE ACTIVE (SANDBOX):</strong> Payments, links, webhooks, and analytics are isolated from Live Mode. No real money, bank account, Gmail, or Android device is required.
           </span>
-          <span style={{ fontSize: '11px', fontWeight: 700, background: '#FEF3C7', padding: '2px 8px', borderRadius: '9999px', border: '1px solid #F59E0B' }}>
+          <span style={{ fontSize: 11, fontWeight: 700, background: themeMode === 'dark' ? 'rgba(217, 119, 6, 0.28)' : '#FEF3C7', color: themeMode === 'dark' ? '#FDE68A' : '#92400E', padding: '2px 8px', borderRadius: 9999, border: '1px solid #F59E0B' }}>
             SANDBOX
           </span>
         </div>
       )}
-
-      {/* Navigation Tabs */}
-      <div style={{ display: 'flex', gap: '8px', borderBottom: '1px solid #E5E7EB', marginBottom: '20px' }}>
-        <button
-          onClick={() => setActiveTab('overview')}
-          style={{
-            padding: '10px 16px',
-            fontSize: '14px',
-            fontWeight: 700,
-            background: 'none',
-            border: 'none',
-            cursor: 'pointer',
-            borderBottom: activeTab === 'overview' ? '3px solid #2563EB' : '3px solid transparent',
-            color: activeTab === 'overview' ? '#2563EB' : '#6B7280'
-          }}
-        >
-          💳 Payments & Evidence
-        </button>
-        <button
-          onClick={() => {
-            setActiveTab('analytics');
-            fetchAnalytics();
-          }}
-          style={{
-            padding: '10px 16px',
-            fontSize: '14px',
-            fontWeight: 700,
-            background: 'none',
-            border: 'none',
-            cursor: 'pointer',
-            borderBottom: activeTab === 'analytics' ? '3px solid #2563EB' : '3px solid transparent',
-            color: activeTab === 'analytics' ? '#2563EB' : '#6B7280',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px'
-          }}
-        >
-          <span>📊 Analytics & Reports</span>
-        </button>
-        <button
-          onClick={() => {
-            setActiveTab('reconciliation');
-            fetchReconciliationCases();
-          }}
-          style={{
-            padding: '10px 16px',
-            fontSize: '14px',
-            fontWeight: 700,
-            background: 'none',
-            border: 'none',
-            cursor: 'pointer',
-            borderBottom: activeTab === 'reconciliation' ? '3px solid #2563EB' : '3px solid transparent',
-            color: activeTab === 'reconciliation' ? '#2563EB' : '#6B7280',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px'
-          }}
-        >
-          <span>⚖️ Reconciliation</span>
-          {reconCases.filter((c) => c.status === 'OPEN' || c.status === 'INVESTIGATING').length > 0 && (
-            <span style={{ fontSize: '11px', background: '#FEE2E2', color: '#991B1B', fontWeight: 800, padding: '1px 6px', borderRadius: '10px', border: '1px solid #FCA5A5' }}>
-              {reconCases.filter((c) => c.status === 'OPEN' || c.status === 'INVESTIGATING').length}
-            </span>
-          )}
-        </button>
-        <button
-          onClick={() => {
-            setActiveTab('payment-links');
-            fetchPaymentLinks();
-          }}
-          style={{
-            padding: '10px 16px',
-            fontSize: '14px',
-            fontWeight: 700,
-            background: 'none',
-            border: 'none',
-            cursor: 'pointer',
-            borderBottom: activeTab === 'payment-links' ? '3px solid #2563EB' : '3px solid transparent',
-            color: activeTab === 'payment-links' ? '#2563EB' : '#6B7280',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px'
-          }}
-        >
-          <span>🔗 Payment Links</span>
-          <span style={{ fontSize: '11px', background: '#E0E7FF', color: '#3730A3', padding: '1px 6px', borderRadius: '10px' }}>
-            {paymentLinks.length}
-          </span>
-        </button>
-        <button
-          onClick={() => {
-            setActiveTab('api-keys');
-            fetchApiKeys();
-          }}
-          style={{
-            padding: '10px 16px',
-            fontSize: '14px',
-            fontWeight: 700,
-            background: 'none',
-            border: 'none',
-            cursor: 'pointer',
-            borderBottom: activeTab === 'api-keys' ? '3px solid #2563EB' : '3px solid transparent',
-            color: activeTab === 'api-keys' ? '#2563EB' : '#6B7280',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px'
-          }}
-        >
-          <span>🔑 API Keys</span>
-          <span style={{ fontSize: '11px', background: '#FEF3C7', color: '#92400E', padding: '1px 6px', borderRadius: '10px' }}>
-            {apiKeys.length}
-          </span>
-        </button>
-        <button
-          onClick={() => {
-            setActiveTab('webhooks');
-            fetchWebhooks();
-          }}
-          style={{
-            padding: '10px 16px',
-            fontSize: '14px',
-            fontWeight: 700,
-            background: 'none',
-            border: 'none',
-            cursor: 'pointer',
-            borderBottom: activeTab === 'webhooks' ? '3px solid #2563EB' : '3px solid transparent',
-            color: activeTab === 'webhooks' ? '#2563EB' : '#6B7280',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px'
-          }}
-        >
-          <span>🔔 Webhooks</span>
-          <span style={{ fontSize: '11px', background: '#DCFCE7', color: '#166534', padding: '1px 6px', borderRadius: '10px' }}>
-            {webhookEndpoints.length}
-          </span>
-        </button>
-        <button
-          onClick={() => {
-            setActiveTab('bank-accounts');
-            fetchBankAccounts();
-          }}
-          style={{
-            padding: '10px 16px',
-            fontSize: '14px',
-            fontWeight: 700,
-            background: 'none',
-            border: 'none',
-            cursor: 'pointer',
-            borderBottom: activeTab === 'bank-accounts' ? '3px solid #2563EB' : '3px solid transparent',
-            color: activeTab === 'bank-accounts' ? '#2563EB' : '#6B7280',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px'
-          }}
-        >
-          <span>🏦 Bank Accounts</span>
-          <span style={{ fontSize: '11px', background: '#DBEAFE', color: '#1E40AF', padding: '1px 6px', borderRadius: '10px' }}>
-            {bankAccounts.length}
-          </span>
-        </button>
-        <button
-          onClick={() => {
-            setActiveTab('templates');
-            fetchTemplates();
-          }}
-          style={{
-            padding: '10px 16px',
-            fontSize: '14px',
-            fontWeight: 700,
-            background: 'none',
-            border: 'none',
-            cursor: 'pointer',
-            borderBottom: activeTab === 'templates' ? '3px solid #2563EB' : '3px solid transparent',
-            color: activeTab === 'templates' ? '#2563EB' : '#6B7280',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px'
-          }}
-        >
-          <span>📜 Evidence Templates</span>
-          <span style={{ fontSize: '11px', background: '#E0E7FF', color: '#3730A3', padding: '1px 6px', borderRadius: '10px' }}>
-            {templates.length}
-          </span>
-        </button>
-        <button
-          onClick={() => {
-            setActiveTab('devices');
-            fetchDevices();
-            fetchNotificationSources();
-          }}
-          style={{
-            padding: '10px 16px',
-            fontSize: '14px',
-            fontWeight: 700,
-            background: 'none',
-            border: 'none',
-            cursor: 'pointer',
-            borderBottom: activeTab === 'devices' ? '3px solid #2563EB' : '3px solid transparent',
-            color: activeTab === 'devices' ? '#2563EB' : '#6B7280',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px'
-          }}
-        >
-          <span>📱 Android Devices</span>
-          <span style={{ fontSize: '11px', background: '#DEF7EC', color: '#03543F', padding: '1px 6px', borderRadius: '10px' }}>
-            {devices.length}
-          </span>
-        </button>
-        <button
-          onClick={() => {
-            setActiveTab('onboarding');
-            fetchOnboardingStatus();
-          }}
-          style={{
-            padding: '10px 16px',
-            fontSize: '14px',
-            fontWeight: 700,
-            background: 'none',
-            border: 'none',
-            cursor: 'pointer',
-            borderBottom: activeTab === 'onboarding' ? '3px solid #2563EB' : '3px solid transparent',
-            color: activeTab === 'onboarding' ? '#2563EB' : '#6B7280',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px'
-          }}
-        >
-          <span>🚀 Onboarding & Live</span>
-        </button>
-        <button
-          onClick={() => setActiveTab('legacy')}
-          style={{
-            padding: '10px 16px',
-            fontSize: '14px',
-            fontWeight: 700,
-            background: 'none',
-            border: 'none',
-            cursor: 'pointer',
-            borderBottom: activeTab === 'legacy' ? '3px solid #2563EB' : '3px solid transparent',
-            color: activeTab === 'legacy' ? '#2563EB' : '#6B7280',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px'
-          }}
-        >
-          <span>🗄️ Historical</span>
-        </button>
-      </div>
 
       {/* Global Alerts */}
       {feedback && (
@@ -2887,15 +3142,15 @@ function MerchantDashboardApp() {
                 padding: '6px 12px',
                 borderRadius: '6px',
                 border: '1px solid #D1D5DB',
-                background: onboardingStatus.checks.bankAccountActive ? '#DCFCE7' : '#FFFFFF',
-                color: onboardingStatus.checks.bankAccountActive ? '#166534' : '#374151',
+                background: onboardingStatus?.checks?.bankAccountActive ? '#DCFCE7' : '#FFFFFF',
+                color: onboardingStatus?.checks?.bankAccountActive ? '#166534' : '#374151',
                 fontSize: '12px',
                 fontWeight: 600,
                 cursor: 'pointer'
               }}
             >
-              <span>{onboardingStatus.checks.bankAccountActive ? '✓' : '●'}</span>
-              <span>1. Bank Account ({onboardingStatus.checks.bankAccountActive ? 'Active' : 'Missing'})</span>
+              <span>{onboardingStatus?.checks?.bankAccountActive ? '✓' : '●'}</span>
+              <span>1. Bank Account ({onboardingStatus?.checks?.bankAccountActive ? 'Active' : 'Missing'})</span>
             </button>
 
             <button
@@ -2907,15 +3162,15 @@ function MerchantDashboardApp() {
                 padding: '6px 12px',
                 borderRadius: '6px',
                 border: '1px solid #D1D5DB',
-                background: onboardingStatus.checks.emailConnected ? '#DCFCE7' : '#FFFFFF',
-                color: onboardingStatus.checks.emailConnected ? '#166534' : '#374151',
+                background: onboardingStatus?.checks?.emailConnected ? '#DCFCE7' : '#FFFFFF',
+                color: onboardingStatus?.checks?.emailConnected ? '#166534' : '#374151',
                 fontSize: '12px',
                 fontWeight: 600,
                 cursor: 'pointer'
               }}
             >
-              <span>{onboardingStatus.checks.emailConnected ? '✓' : '●'}</span>
-              <span>2. Gmail ({onboardingStatus.checks.emailConnected ? 'Connected' : 'Disconnected'})</span>
+              <span>{onboardingStatus?.checks?.emailConnected ? '✓' : '●'}</span>
+              <span>2. Gmail ({onboardingStatus?.checks?.emailConnected ? 'Connected' : 'Disconnected'})</span>
             </button>
 
             <button
@@ -2927,14 +3182,14 @@ function MerchantDashboardApp() {
                 padding: '6px 12px',
                 borderRadius: '6px',
                 border: '1px solid #D1D5DB',
-                background: onboardingStatus.checks.androidDevicePaired ? '#DCFCE7' : '#FFFFFF',
-                color: onboardingStatus.checks.androidDevicePaired ? '#166534' : '#374151',
+                background: onboardingStatus?.checks?.androidDevicePaired ? '#DCFCE7' : '#FFFFFF',
+                color: onboardingStatus?.checks?.androidDevicePaired ? '#166534' : '#374151',
                 fontSize: '12px',
                 fontWeight: 600,
                 cursor: 'pointer'
               }}
             >
-              <span>{onboardingStatus.checks.androidDevicePaired ? '✓' : '●'}</span>
+              <span>{onboardingStatus?.checks?.androidDevicePaired ? '✓' : '●'}</span>
               <span>3. Android Device ({onboardingStatus.checks.androidDevicePaired ? 'Paired' : 'Not Paired'})</span>
             </button>
 
@@ -2982,10 +3237,189 @@ function MerchantDashboardApp() {
       )}
 
       {/* Main Content Area */}
+      <style>{`
+        .nexvra-overview-grid {
+          display: grid;
+          grid-template-columns: minmax(300px, 1fr) minmax(0, 2fr);
+          gap: 20px;
+          align-items: start;
+          width: 100%;
+          min-width: 0;
+        }
+        .nexvra-overview-grid > * {
+          min-width: 0 !important;
+          max-width: 100% !important;
+          box-sizing: border-box;
+        }
+        .nexvra-kpi-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+          gap: 14px;
+          margin-bottom: 20px;
+        }
+        @media (max-width: 1024px) {
+          .nexvra-overview-grid {
+            grid-template-columns: minmax(0, 1fr) !important;
+          }
+        }
+        [data-nexvra-theme="dark"] main div[style*="background: rgb(255, 255, 255)"],
+        [data-nexvra-theme="dark"] main div[style*="background: #FFFFFF"],
+        [data-nexvra-theme="dark"] main div[style*="background:#FFFFFF"],
+        [data-nexvra-theme="dark"] main div[style*="background: #fff"],
+        [data-nexvra-theme="dark"] main div[style*="background: white"] {
+          background-color: #111A2E !important;
+          border-color: #1E293B !important;
+          color: #E2E8F0 !important;
+        }
+        [data-nexvra-theme="dark"] main div[style*="background: rgb(249, 250, 251)"],
+        [data-nexvra-theme="dark"] main div[style*="background: #F9FAFB"],
+        [data-nexvra-theme="dark"] main div[style*="background: #F8FAFC"],
+        [data-nexvra-theme="dark"] main div[style*="background: #F3F4F6"] {
+          background-color: #162238 !important;
+          border-color: #1E293B !important;
+          color: #E2E8F0 !important;
+        }
+        [data-nexvra-theme="dark"] main div[style*="background: #FFFBEB"],
+        [data-nexvra-theme="dark"] main div[style*="background: #FEF3C7"],
+        [data-nexvra-theme="dark"] main div[style*="background: rgb(255, 251, 235)"],
+        [data-nexvra-theme="dark"] main div[style*="background: rgb(254, 243, 199)"] {
+          background-color: rgba(217, 119, 6, 0.16) !important;
+          border-color: rgba(251, 191, 36, 0.35) !important;
+          color: #FDE68A !important;
+        }
+        [data-nexvra-theme="dark"] main div[style*="background: #EFF6FF"],
+        [data-nexvra-theme="dark"] main div[style*="background: #DBEAFE"],
+        [data-nexvra-theme="dark"] main div[style*="background: #EEF2FF"],
+        [data-nexvra-theme="dark"] main div[style*="background: rgb(239, 246, 255)"],
+        [data-nexvra-theme="dark"] main div[style*="background: rgb(219, 234, 254)"] {
+          background-color: rgba(37, 99, 235, 0.16) !important;
+          border-color: rgba(96, 165, 250, 0.35) !important;
+          color: #BFDBFE !important;
+        }
+        [data-nexvra-theme="dark"] main div[style*="background: #ECFDF5"],
+        [data-nexvra-theme="dark"] main div[style*="background: #D1FAE5"],
+        [data-nexvra-theme="dark"] main div[style*="background: rgb(236, 253, 245)"] {
+          background-color: rgba(22, 163, 74, 0.16) !important;
+          border-color: rgba(74, 222, 128, 0.35) !important;
+          color: #BBF7D0 !important;
+        }
+        [data-nexvra-theme="dark"] main div[style*="background: #FEF2F2"],
+        [data-nexvra-theme="dark"] main div[style*="background: #FEE2E2"],
+        [data-nexvra-theme="dark"] main div[style*="background: rgb(254, 242, 242)"] {
+          background-color: rgba(220, 38, 38, 0.16) !important;
+          border-color: rgba(248, 113, 113, 0.35) !important;
+          color: #FECACA !important;
+        }
+        [data-nexvra-theme="dark"] main label {
+          color: #CBD5E1 !important;
+        }
+        [data-nexvra-theme="dark"] main p {
+          color: #CBD5E1;
+        }
+        [data-nexvra-theme="dark"] main table td,
+        [data-nexvra-theme="dark"] main table td div[style*="color: #111827"],
+        [data-nexvra-theme="dark"] main table td div[style*="color: #047857"],
+        [data-nexvra-theme="dark"] main table td div[style*="color: rgb(17, 24, 39)"] {
+          color: #E2E8F0 !important;
+        }
+        [data-nexvra-theme="dark"] main span[style*="background: #F59E0B"],
+        [data-nexvra-theme="dark"] main span[style*="background: rgb(245, 158, 11)"] {
+          color: #0F172A !important;
+        }
+        [data-nexvra-theme="dark"] main span[style*="color: rgb(107, 114, 128)"],
+        [data-nexvra-theme="dark"] main span[style*="color: rgb(75, 85, 99)"],
+        [data-nexvra-theme="dark"] main span[style*="color: #6B7280"],
+        [data-nexvra-theme="dark"] main span[style*="color: #4B5563"],
+        [data-nexvra-theme="dark"] main div[style*="color: rgb(107, 114, 128)"],
+        [data-nexvra-theme="dark"] main div[style*="color: #6B7280"] {
+          color: #94A3B8 !important;
+        }
+        [data-nexvra-theme="dark"] main div[style*="color: rgb(17, 24, 39)"],
+        [data-nexvra-theme="dark"] main div[style*="color: #111827"] {
+          color: #F8FAFC !important;
+        }
+        main {
+          overflow-x: hidden;
+        }
+        main table {
+          display: block;
+          overflow-x: auto;
+          max-width: 100%;
+          -webkit-overflow-scrolling: touch;
+        }
+        @media (min-width: 1100px) {
+          main table {
+            display: table;
+          }
+        }
+      `}</style>
       {activeTab === 'overview' ? (
         <>
+          <PageHeader
+            title={activeEnv === 'SANDBOX' ? 'Sandbox Overview & Payments' : 'Live Payments & Evidence'}
+            description={
+              activeEnv === 'SANDBOX'
+                ? 'Simulated test environment. No real funds or bank notifications are processed.'
+                : 'Non-custodial UPI payment requests matched via dual-source Email + Android evidence.'
+            }
+            actions={
+              <>
+                <Button variant="secondary" onClick={() => handleMerchantNavSelect('onboarding')}>
+                  {onboardingStatus?.liveActivationStatus === 'ACTIVE' ? 'Live Status' : 'Live Onboarding'}
+                </Button>
+                <Button variant="secondary" onClick={() => handleMerchantNavSelect('payment-links')}>
+                  Payment Links
+                </Button>
+                <Button variant="secondary" onClick={() => handleMerchantNavSelect('api-keys')}>
+                  API Keys
+                </Button>
+              </>
+            }
+          />
+
+          <div className="nexvra-kpi-grid">
+            <MetricCard
+              label="Total Requests"
+              value={loadingPayments && payments.length === 0 ? '—' : payments.length}
+              hint={`${activeEnv} environment`}
+              accent="#2563EB"
+            />
+            <MetricCard
+              label="Verified Success"
+              value={loadingPayments && payments.length === 0 ? '—' : payments.filter((p) => p.status === PaymentStatus.SUCCESS).length}
+              hint="Dual-source matched"
+              accent="#16A34A"
+            />
+            <MetricCard
+              label="Pending"
+              value={loadingPayments && payments.length === 0 ? '—' : payments.filter((p) => p.status === PaymentStatus.PENDING).length}
+              hint="Awaiting evidence"
+              accent="#D97706"
+            />
+            <MetricCard
+              label="Partial Success"
+              value={loadingPayments && payments.length === 0 ? '—' : payments.filter((p) => p.status === PaymentStatus.PARTIAL_SUCCESS).length}
+              hint="Single channel only"
+              accent="#06B6D4"
+            />
+            <MetricCard
+              label="Needs Review"
+              value={
+                loadingPayments && payments.length === 0
+                  ? '—'
+                  : payments.filter(
+                      (p) =>
+                        p.status === PaymentStatus.REVIEW_REQUIRED ||
+                        p.status === PaymentStatus.RECONCILIATION_REQUIRED
+                    ).length
+              }
+              hint={`${openReconCount} open case${openReconCount === 1 ? '' : 's'}`}
+              accent="#DC2626"
+            />
+          </div>
+
           {/* Main Grid: Left Column UPI & New Payment, Right Column Payments Table */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '24px' }}>
+          <div className="nexvra-overview-grid">
         {/* Left Column */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
           {/* UPI Settings Card */}
@@ -3049,21 +3483,20 @@ function MerchantDashboardApp() {
               const isEmailUnverified = onboardingStatus?.emailVerified === false;
 
               const handleResendVerificationFromBanner = async () => {
-                if (!user?.email || resendingEmailVerification) return;
+                if (resendingEmailVerification) return;
                 setResendingEmailVerification(true);
                 try {
-                  const res = await fetch(`${API_BASE}/api/v1/auth/resend-verification`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ email: user.email })
+                  const res = await authFetch(`${API_BASE}/api/v1/auth/resend-verification/me`, {
+                    method: 'POST'
                   });
                   const json = await res.json();
                   if (!res.ok || !json.success) {
-                    showFeedback('error', json?.error?.message || 'Unable to resend verification email.');
-                  } else if (json.data?.sent) {
-                    showFeedback('success', 'Verification email sent. Check your inbox and spam folder.');
-                  } else if (json.data?.deliveryConfigured === false) {
-                    showFeedback('error', json.data?.message || 'Email delivery is not configured on this server.');
+                    showFeedback('error', json?.error?.message || 'Unable to send verification email.');
+                  } else if (json.data?.status === 'ACCEPTED' && json.data?.sent) {
+                    showFeedback('success', json.data?.message || 'Verification email accepted. Check your inbox and spam folder.');
+                  } else if (json.data?.status === 'ALREADY_VERIFIED') {
+                    showFeedback('success', 'Your account email is already verified.');
+                    fetchOnboardingStatus();
                   } else {
                     showFeedback('error', json.data?.message || 'Unable to deliver verification email right now.');
                   }
@@ -3445,7 +3878,7 @@ function MerchantDashboardApp() {
                       {paymentList.map((p) => (
                         <tr key={p.id} style={{ borderBottom: '1px solid #F3F4F6' }}>
                           <td style={{ padding: '12px 8px', fontWeight: 600 }}>#{p.orderId}</td>
-                          <td style={{ padding: '12px 8px', fontWeight: 700 }}>₹{(p.amountPaise / 100).toFixed(2)}</td>
+                          <td style={{ padding: '12px 8px', fontWeight: 700 }}>₹{(Number(p.amountPaise || 0) / 100).toFixed(2)}</td>
                           <td style={{ padding: '12px 8px' }}>
                             <div style={{ fontSize: '12px', fontWeight: 600, color: '#1F2937' }}>
                               {p.bankName || 'UPI VPA'}
@@ -4186,12 +4619,12 @@ function MerchantDashboardApp() {
                             <div style={{ display: 'flex', alignItems: 'flex-end', gap: '4px', height: '140px' }}>
                               {/* Requested bar */}
                               <div
-                                title={`${it.date}: ₹${it.amountRequestedRupees.toFixed(2)} (${it.paymentRequestsCount} requests)`}
+                                title={`${it.date}: ₹${Number(it.amountRequestedRupees || 0).toFixed(2)} (${it.paymentRequestsCount || 0} requests)`}
                                 style={{ width: '16px', height: `${reqHeight}px`, background: '#93C5FD', borderRadius: '4px 4px 0 0', transition: 'height 0.2s' }}
                               />
                               {/* Success bar */}
                               <div
-                                title={`${it.date}: ₹${it.successAmountRupees.toFixed(2)} (${it.successCount} verified SUCCESS)`}
+                                title={`${it.date}: ₹${Number(it.successAmountRupees || 0).toFixed(2)} (${it.successCount || 0} verified SUCCESS)`}
                                 style={{ width: '16px', height: `${succHeight}px`, background: '#10B981', borderRadius: '4px 4px 0 0', transition: 'height 0.2s' }}
                               />
                             </div>
@@ -4646,7 +5079,7 @@ function MerchantDashboardApp() {
           {/* Cases Table */}
           <div style={{ background: '#FFFFFF', borderRadius: '12px', border: '1px solid #E5E7EB', overflow: 'hidden', boxShadow: '0 2px 4px rgba(0,0,0,0.04)' }}>
             <div style={{ padding: '14px 20px', borderBottom: '1px solid #E5E7EB', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div style={{ fontSize: '14px', fontWeight: 700, color: '#111827' }}>
+              <div style={{ fontSize: '14px', fontWeight: 700, color: themeMode === 'dark' ? '#F8FAFC' : '#111827' }}>
                 Cases List ({reconCases.length})
               </div>
               <div style={{ fontSize: '12px', color: '#6B7280' }}>
@@ -4697,7 +5130,7 @@ function MerchantDashboardApp() {
                           </td>
                           <td style={{ padding: '12px 14px', maxWidth: '240px' }}>
                             <div style={{ fontWeight: 700, color: '#111827', fontSize: '12px' }}>
-                              {c.caseType.replace(/_/g, ' ')}
+                              {(c.caseType || 'RECONCILIATION_CASE').replace(/_/g, ' ')}
                             </div>
                             <div style={{ color: '#4B5563', fontSize: '11px', marginTop: '2px', wordBreak: 'break-word' }}>
                               {c.reason}
@@ -5902,7 +6335,7 @@ function MerchantDashboardApp() {
                           {link.isReusable ? 'Reusable' : 'Single-use'}
                         </td>
                         <td style={{ padding: '10px' }}>
-                          <div style={{ fontWeight: 600, color: '#047857' }}>₹{link.totalCollectedRupees.toFixed(2)}</div>
+                          <div style={{ fontWeight: 600, color: '#047857' }}>₹{Number(link.totalCollectedRupees || 0).toFixed(2)}</div>
                           <div style={{ fontSize: '11px', color: '#6B7280' }}>{link.paymentsCount} payments</div>
                         </td>
                         <td style={{ padding: '10px' }}>
@@ -6619,7 +7052,7 @@ function MerchantDashboardApp() {
               <span style={{ fontSize: '12px', color: '#6B7280', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Payment Details</span>
               <h3 style={{ fontSize: '18px', fontWeight: 'bold', margin: '2px 0 0 0' }}>Order #{selectedPayment.orderId}</h3>
               <div style={{ fontSize: '24px', fontWeight: '800', margin: '8px 0', color: '#111827' }}>
-                ₹{(selectedPayment.amountPaise / 100).toFixed(2)}
+                ₹{(Number(selectedPayment.amountPaise || 0) / 100).toFixed(2)}
                 <span style={{ fontSize: '12px', fontWeight: 'normal', color: '#6B7280', marginLeft: '6px' }}>
                   ({selectedPayment.amountPaise} paise)
                 </span>
@@ -6772,7 +7205,7 @@ function MerchantDashboardApp() {
             </div>
 
             <h3 style={{ fontSize: '18px', fontWeight: 'bold', margin: '0 0 6px 0', color: '#111827' }}>
-              {selectedCase.caseType.replace(/_/g, ' ')}
+              {(selectedCase.caseType || 'RECONCILIATION_CASE').replace(/_/g, ' ')}
             </h3>
             <div style={{ padding: '10px 14px', background: '#FEF3C7', border: '1px solid #FCD34D', borderRadius: '8px', fontSize: '12px', color: '#92400E', marginBottom: '16px' }}>
               <strong>Reason:</strong> {selectedCase.reason}
@@ -7040,7 +7473,7 @@ function MerchantDashboardApp() {
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0', borderBottom: '1px solid #F3F4F6' }}>
                 <span style={{ color: '#6B7280' }}>Total Collected:</span>
-                <span style={{ fontWeight: 700, color: '#047857' }}>₹{selectedLinkDetails.link.totalCollectedRupees.toFixed(2)} ({selectedLinkDetails.link.paymentsCount} payments)</span>
+                <span style={{ fontWeight: 700, color: '#047857' }}>₹{Number(selectedLinkDetails.link.totalCollectedRupees || 0).toFixed(2)} ({selectedLinkDetails.link.paymentsCount || 0} payments)</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0' }}>
                 <span style={{ color: '#6B7280' }}>Checkout URL:</span>
@@ -7074,7 +7507,7 @@ function MerchantDashboardApp() {
                     {selectedLinkDetails.recentPayments.map((p) => (
                       <tr key={p.id} style={{ borderBottom: '1px solid #F3F4F6' }}>
                         <td style={{ padding: '6px 8px', fontFamily: 'monospace' }}>#{p.orderId}</td>
-                        <td style={{ padding: '6px 8px', fontWeight: 600 }}>₹{p.amountRupees.toFixed(2)}</td>
+                        <td style={{ padding: '6px 8px', fontWeight: 600 }}>₹{Number(p.amountRupees || 0).toFixed(2)}</td>
                         <td style={{ padding: '6px 8px' }}><StatusBadge status={p.status} /></td>
                         <td style={{ padding: '6px 8px', color: '#6B7280' }}>{new Date(p.createdAt).toLocaleDateString()}</td>
                       </tr>
@@ -7109,12 +7542,7 @@ function MerchantDashboardApp() {
       {activeTab === 'legacy' && (
         <HistoricalTransactionsView apiBase={API_BASE} authFetch={authFetch} />
       )}
-
-      {/* Footer */}
-      <footer style={{ marginTop: '40px', paddingBottom: '30px' }}>
-        <NonCustodialDisclosureBanner />
-      </footer>
-    </div>
+    </AppShell>
   );
 }
 

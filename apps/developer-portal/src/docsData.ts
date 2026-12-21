@@ -87,7 +87,7 @@ export const DOC_PAGES: DocPage[] = [
 npm install ./nexvrapay-0.1.0-beta.1.tgz
 
 # Future public npm command (after authorized release)
-# npm install nexvrapay`
+# npm install nexvrapay@beta`
           },
           {
             label: '.env.example',
@@ -261,7 +261,7 @@ print(res.json())`
       {
         heading: 'Hosted Checkout & Payment Links',
         body: [
-          'After creating a payment, redirect the customer to `checkoutUrl`. Sandbox payments display a non-payable Test Mode banner and simulated SVG badge — never a payable UPI QR code.',
+          'After creating a payment, resolve `checkoutUrl` against `https://checkout.nexvrapay.online` before redirecting the customer. Sandbox payments display a Test Mode banner and a simulated SVG badge.',
           'Never treat a checkout redirect or QR scan as payment proof. Always confirm status server-side via signed webhooks or `GET /api/v1/payments/:id`.'
         ]
       }
@@ -388,7 +388,7 @@ export async function POST(req: NextRequest) {
       {
         heading: 'React Frontend + Secure Backend',
         body: [
-          'Never call the NexvraPay API directly from a React browser app with `X-API-Secret`. Instead, have your frontend call your own backend endpoint (`POST /api/checkout`), which creates the payment using `nexvrapay` and returns only `checkoutUrl` and your internal `orderId`.'
+          'Call your own backend endpoint (`POST /api/checkout`) from the browser. Your backend creates the payment using `nexvrapay`, resolves `checkoutUrl` against the hosted checkout origin, and returns the resulting URL and your internal `orderId`.'
         ]
       },
       {

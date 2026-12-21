@@ -89,6 +89,12 @@ export interface AuthResponse {
     };
   };
   tokens: AuthTokens;
+  emailVerification?: {
+    required: boolean;
+    sent: boolean;
+    status: 'ACCEPTED' | 'NOT_CONFIGURED' | 'TIMEOUT' | 'FAILED';
+    deliveryConfigured: boolean;
+  };
 }
 
 /** Merchant DTOs */

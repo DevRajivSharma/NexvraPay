@@ -75,7 +75,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
                 </a>
               </li>
               <li>
-                <a href={`${APP_URLS.api}/openapi.json`} target="_blank" rel="noopener noreferrer" style={{ color: '#9CA3AF', textDecoration: 'none' }}>
+                <a href={`${APP_URLS.api}/api/v1/openapi.json`} target="_blank" rel="noopener noreferrer" style={{ color: '#9CA3AF', textDecoration: 'none' }}>
                   OpenAPI 3.1 Specification ↗
                 </a>
               </li>

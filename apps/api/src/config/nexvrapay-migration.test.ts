@@ -177,4 +177,28 @@ describe('NexvraPay Rebranding & Domain Migration Verification', () => {
       );
     }
   });
+
+  test('11. Production URL resolution rejects obsolete legacy rgsledger.rajivsharma.online overrides', async () => {
+    const { resolveAppUrls } = await import('../../../../packages/ui/src/urls.js');
+    const resolved = resolveAppUrls({
+      isProd: true,
+      env: {
+        VITE_API_URL: 'https://api.rgsledger.rajivsharma.online',
+        VITE_MERCHANT_DASHBOARD_URL: 'https://app.rgsledger.rajivsharma.online',
+        VITE_ADMIN_DASHBOARD_URL: 'https://admin.rgsledger.rajivsharma.online'
+      }
+    });
+    assert.equal(resolved.api, 'https://api.nexvrapay.online');
+    assert.equal(resolved.merchantDashboard, 'https://app.nexvrapay.online');
+    assert.equal(resolved.adminDashboard, 'https://admin.nexvrapay.online');
+  });
+
+  test('production builds keep API requests on the canonical API origin', () => {
+    for (const override of ['https://app.nexvrapay.online', 'https://api.nexvrapay.online/api/v1/api/v1/']) {
+      const resolved = resolveAppUrls({ isProd: true, mode: 'production', env: { VITE_API_URL: override } });
+      assert.equal(resolved.api, PRODUCTION_URLS.api);
+    }
+    const local = resolveAppUrls({ isProd: false, mode: 'production', env: { VITE_API_URL: 'http://localhost:9876/api/v1/' } });
+    assert.equal(local.api, 'http://localhost:9876');
+  });
 });

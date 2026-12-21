@@ -12,12 +12,30 @@ import { UserModel, MerchantModel, AuditLogModel, findMerchantByIdDefensive, fin
 import { security } from '../../utils/security.js';
 import { ApiResponse, AuthResponse } from '@nexvrapay/api-contracts';
 import { authRateLimiter } from '../../middleware/rate-limiter.js';
+import { requireAuth, requireMerchantSession, AuthenticatedRequest } from '../../middleware/auth.js';
 import { config } from '../../config/index.js';
 import { mailerService, buildVerificationEmail, buildPasswordResetEmail } from '../../utils/mailer.js';
 
 function hashOneTimeToken(rawToken: string): string {
   return crypto.createHash('sha256').update(rawToken).digest('hex');
 }
+
+const VERIFICATION_COOLDOWN_MS = 60_000;
+const VERIFICATION_SEND_LEASE_MS = 120_000;
+
+type VerificationDelivery = {
+  sent: boolean;
+  status: 'ACCEPTED' | 'ALREADY_VERIFIED' | 'NOT_CONFIGURED' | 'RATE_LIMITED' | 'TIMEOUT' | 'FAILED';
+  deliveryConfigured: boolean;
+  message: string;
+  cooldownSeconds?: number;
+};
+
+type VerificationTokenFields = {
+  emailVerificationTokenHash: string;
+  emailVerificationExpiresAt: Date;
+  emailVerificationLastSentAt?: Date;
+};
 
 function extractCookie(req: Request, cookieName: string): string | undefined {
   const header = req.headers.cookie;
@@ -36,6 +54,8 @@ export interface IAuthRepository {
   createUser(data: any): Promise<any>;
   updateUserRefreshToken(userId: string, tokenHash: string | null): Promise<void>;
   updateUserFields?(userId: string, updates: any): Promise<void>;
+  claimVerificationSend?(userId: string, now: Date, leaseUntil: Date): Promise<boolean>;
+  completeVerificationSend?(userId: string, leaseUntil: Date, token?: VerificationTokenFields): Promise<boolean>;
   findMerchantById(merchantId: string): Promise<any>;
 }
 
@@ -79,6 +99,37 @@ export class MongoAuthRepository implements IAuthRepository {
     await UserModel.updateOne({ _id: userId as any }, { $set: updates });
   }
 
+  async claimVerificationSend(userId: string, now: Date, leaseUntil: Date): Promise<boolean> {
+    const result = await UserModel.updateOne(
+      {
+        _id: userId,
+        status: 'ACTIVE',
+        emailVerified: { $ne: true },
+        $and: [
+          { $or: [{ emailVerificationSendLeaseUntil: null }, { emailVerificationSendLeaseUntil: { $lte: now } }] },
+          { $or: [
+            { emailVerificationLastSentAt: null },
+            { emailVerificationLastSentAt: { $lte: new Date(now.getTime() - VERIFICATION_COOLDOWN_MS) } }
+          ] }
+        ]
+      },
+      { $set: { emailVerificationSendLeaseUntil: leaseUntil } }
+    );
+    return result.matchedCount > 0;
+  }
+
+  async completeVerificationSend(userId: string, leaseUntil: Date, token?: VerificationTokenFields): Promise<boolean> {
+    const result = await UserModel.updateOne(
+      {
+        _id: userId,
+        emailVerificationSendLeaseUntil: leaseUntil,
+        ...(token ? { status: 'ACTIVE', emailVerified: { $ne: true } } : {})
+      },
+      { $set: { ...token, emailVerificationSendLeaseUntil: null } }
+    );
+    return result.matchedCount > 0;
+  }
+
   async findMerchantById(merchantId: string) {
     return findMerchantByIdDefensive(merchantId);
   }
@@ -116,11 +167,6 @@ export class AuthService {
       status: 'ACTIVE'
     });
 
-    // Generate single-use email verification token (stored hashed only)
-    const rawVerificationToken = crypto.randomBytes(32).toString('hex');
-    const emailVerificationTokenHash = hashOneTimeToken(rawVerificationToken);
-    const emailVerificationExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
-
     // Hash password asynchronously & create User
     const passwordHash = await security.hashPassword(validated.password);
     const user = await this.repo.createUser({
@@ -130,8 +176,7 @@ export class AuthService {
       role: 'MERCHANT_ADMIN',
       status: 'ACTIVE',
       emailVerified: false,
-      emailVerificationTokenHash,
-      emailVerificationExpiresAt
+      emailVerificationRequired: true
     });
 
     // Generate tokens
@@ -144,16 +189,15 @@ export class AuthService {
     const { token: refreshToken, hash: refreshHash } = security.generateRefreshToken();
     await this.repo.updateUserRefreshToken(user._id.toString(), refreshHash);
 
-    // Best-effort verification email delivery (no-op if SMTP is not configured; never logs token)
-    if (mailerService.isConfigured()) {
-      const msg = buildVerificationEmail({
-        to: email,
-        merchantName: validated.merchantName.trim(),
-        token: rawVerificationToken,
-        dashboardUrl: config.MERCHANT_DASHBOARD_URL || config.FRONTEND_URL
-      });
-      await mailerService.sendMail({ to: email, ...msg }).catch(() => {});
-    }
+    // Verification email delivery (never logs token; never marks account verified)
+    const deliveryConfigured = mailerService.isConfigured();
+    const delivery = deliveryConfigured
+      ? await this.sendVerification(user._id.toString(), email, validated.merchantName.trim()).catch(() => null)
+      : null;
+    const emailStatus = delivery?.status === 'ACCEPTED' || delivery?.status === 'TIMEOUT'
+      || delivery?.status === 'NOT_CONFIGURED'
+      ? delivery.status
+      : deliveryConfigured ? 'FAILED' : 'NOT_CONFIGURED';
 
     return {
       user: {
@@ -161,8 +205,15 @@ export class AuthService {
         email: user.email,
         merchantId: merchant._id.toString(),
         role: user.role,
-        emailVerified: false
+        emailVerified: false,
+        emailVerificationRequired: true
       } as any,
+      emailVerification: {
+        required: true,
+        sent: delivery?.sent ?? false,
+        status: emailStatus,
+        deliveryConfigured
+      },
       merchant: {
         id: merchant._id.toString(),
         name: merchant.name,
@@ -239,7 +290,8 @@ export class AuthService {
         email: user.email,
         merchantId: merchant._id.toString(),
         role: user.role,
-        emailVerified: Boolean(user.emailVerified)
+        emailVerified: Boolean(user.emailVerified),
+        emailVerificationRequired: Boolean(user.emailVerificationRequired)
       } as any,
       merchant: {
         id: merchant._id.toString(),
@@ -298,7 +350,15 @@ export class AuthService {
     return {
       accessToken: newAccessToken,
       refreshToken: newRefreshToken,
-      expiresIn: 900
+      expiresIn: 900,
+      user: {
+        id: user._id.toString(),
+        email: user.email,
+        merchantId: merchant._id.toString(),
+        role: user.role,
+        emailVerified: Boolean(user.emailVerified),
+        emailVerificationRequired: Boolean(user.emailVerificationRequired)
+      }
     };
   }
 
@@ -356,38 +416,112 @@ export class AuthService {
       return { sent: false, deliveryConfigured: false, message: genericMessage };
     }
 
-    const rawToken = crypto.randomBytes(32).toString('hex');
-    const hash = hashOneTimeToken(rawToken);
-    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
-
-    if (this.repo.updateUserFields) {
-      await this.repo.updateUserFields(user._id.toString(), {
-        emailVerificationTokenHash: hash,
-        emailVerificationExpiresAt: expiresAt
-      });
-    }
-
-    let sendRes: { sent: boolean; configured: boolean; reason?: string } = { sent: false, configured: false, reason: 'SMTP not configured' };
-    if (mailerService.isConfigured()) {
-      const msg = buildVerificationEmail({
-        to: user.email,
-        merchantName: user.email,
-        token: rawToken,
-        dashboardUrl: config.MERCHANT_DASHBOARD_URL || config.FRONTEND_URL
-      });
-      sendRes = await mailerService.sendMail({ to: user.email, ...msg });
-    }
-
+    const result = await this.sendVerification(
+      user._id.toString(), user.email, user.email, config.NODE_ENV !== 'production'
+    );
     return {
-      sent: sendRes.sent,
-      deliveryConfigured: sendRes.configured,
-      message: sendRes.sent
-        ? genericMessage
-        : sendRes.configured
-          ? 'Unable to deliver verification email right now. Please try again later.'
-          : 'Outbound email delivery is not configured on this environment.',
-      ...(config.NODE_ENV !== 'production' ? { devToken: rawToken } : {})
+      sent: result.sent,
+      deliveryConfigured: result.deliveryConfigured,
+      message: result.sent ? genericMessage : result.message,
+      ...(result.devToken ? { devToken: result.devToken } : {})
     };
+  }
+
+  /**
+   * Session-authenticated resend verification tied strictly to the current user's own account.
+   * - Ignores any browser-supplied recipient email.
+   * - Enforces a 60-second cooldown via emailVerificationLastSentAt.
+   * - Does NOT overwrite a previously valid verification token if delivery fails.
+   * - Returns accurate safe delivery status without leaking provider internals or tokens.
+   */
+  async resendVerificationForAuthenticatedUser(userId: string): Promise<VerificationDelivery> {
+    const user = await this.repo.findUserById(userId);
+    if (!user || user.status !== 'ACTIVE') {
+      const err: any = new Error('Account unavailable');
+      err.code = 'USER_INACTIVE_OR_DELETED';
+      err.statusCode = 403;
+      throw err;
+    }
+
+    return this.sendVerification(userId, user.email, user.email);
+  }
+
+  private async sendVerification(
+    userId: string, email: string, merchantName: string, includeDevToken = false
+  ): Promise<VerificationDelivery & { devToken?: string }> {
+    const deliveryConfigured = mailerService.isConfigured();
+    const notConfigured = {
+      sent: false, status: 'NOT_CONFIGURED', deliveryConfigured,
+      message: 'Outbound email delivery is not configured on this server.'
+    } as const;
+    const failed = {
+      sent: false, status: 'FAILED', deliveryConfigured,
+      message: 'Unable to deliver verification email right now. Please try again later.'
+    } as const;
+    const alreadyVerified = {
+      sent: false, status: 'ALREADY_VERIFIED', deliveryConfigured,
+      message: 'Your account email is already verified.'
+    } as const;
+    const user = await this.repo.findUserById(userId);
+    if (user?.emailVerified === true) return alreadyVerified;
+    if (!user || user.status !== 'ACTIVE') return failed;
+
+    const now = new Date();
+    const leaseUntil = new Date(now.getTime() + VERIFICATION_SEND_LEASE_MS);
+    const remainingCooldown = (lastSentAt?: Date) => lastSentAt
+      ? Math.ceil((new Date(lastSentAt).getTime() + VERIFICATION_COOLDOWN_MS - Date.now()) / 1000)
+      : 0;
+    const rateLimited = (cooldownSeconds: number): VerificationDelivery => ({
+      sent: false, status: 'RATE_LIMITED', deliveryConfigured, cooldownSeconds,
+      message: `Please wait ${cooldownSeconds} seconds before requesting another verification email.`
+    });
+    const remaining = remainingCooldown(user.emailVerificationLastSentAt);
+    if (remaining > 0) return rateLimited(remaining);
+    if (!deliveryConfigured && !includeDevToken) return notConfigured;
+    if (!this.repo.claimVerificationSend || !this.repo.completeVerificationSend) return failed;
+
+    if (!(await this.repo.claimVerificationSend(userId, now, leaseUntil))) {
+      const current = await this.repo.findUserById(userId);
+      if (current?.emailVerified === true) return alreadyVerified;
+      if (!current || current.status !== 'ACTIVE') return failed;
+      return rateLimited(Math.max(remainingCooldown(current.emailVerificationLastSentAt), 5));
+    }
+
+    let completed = false;
+    try {
+      const rawToken = crypto.randomBytes(32).toString('hex');
+      const token: VerificationTokenFields = {
+        emailVerificationTokenHash: hashOneTimeToken(rawToken),
+        emailVerificationExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000)
+      };
+      if (deliveryConfigured) {
+        const message = buildVerificationEmail({
+          to: email, merchantName, token: rawToken,
+          dashboardUrl: config.MERCHANT_DASHBOARD_URL || config.FRONTEND_URL
+        });
+        const sent = await mailerService.sendMail({ to: email, ...message }).catch(() => null);
+        if (!sent?.sent) {
+          return sent?.reason?.toLowerCase().includes('timed out')
+            ? { ...failed, status: 'TIMEOUT', message: 'Email delivery timed out. Your previous link (if still valid) remains active.' }
+            : failed;
+        }
+        token.emailVerificationLastSentAt = new Date();
+      }
+      completed = await this.repo.completeVerificationSend(userId, leaseUntil, token);
+      if (!completed) {
+        const current = await this.repo.findUserById(userId);
+        return current?.emailVerified === true ? alreadyVerified : failed;
+      }
+      if (!deliveryConfigured) return { ...notConfigured, devToken: rawToken };
+      return {
+        sent: true, status: 'ACCEPTED', deliveryConfigured,
+        cooldownSeconds: VERIFICATION_COOLDOWN_MS / 1000,
+        message: 'Verification email accepted by the mail service. Please check your inbox and spam folder.',
+        ...(includeDevToken ? { devToken: rawToken } : {})
+      };
+    } finally {
+      if (!completed) await this.repo.completeVerificationSend(userId, leaseUntil);
+    }
   }
 
   async requestPasswordReset(rawEmail: string): Promise<{ accepted: boolean; deliveryConfigured: boolean; message: string; devToken?: string }> {
@@ -686,6 +820,53 @@ router.post('/resend-verification', authRateLimiter, async (req: Request, res: R
     next(err);
   }
 });
+
+router.get('/me', requireAuth, requireMerchantSession, async (req: AuthenticatedRequest, res: Response, next) => {
+  try {
+    const user = await authRepo.findUserById(req.user!.userId);
+    if (!user || user.status === 'SUSPENDED') {
+      res.status(401).json({
+        success: false,
+        error: { code: 'USER_INACTIVE_OR_DELETED', message: 'User account is unavailable' },
+        meta: { timestamp: new Date().toISOString() }
+      } satisfies ApiResponse);
+      return;
+    }
+    res.json({
+      success: true,
+      data: {
+        id: user._id.toString(),
+        email: user.email,
+        merchantId: user.merchantId ? user.merchantId.toString() : null,
+        role: user.role,
+        emailVerified: Boolean(user.emailVerified),
+        emailVerificationRequired: Boolean(user.emailVerificationRequired)
+      },
+      meta: { timestamp: new Date().toISOString() }
+    } satisfies ApiResponse);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post(
+  '/resend-verification/me',
+  authRateLimiter,
+  requireAuth,
+  requireMerchantSession,
+  async (req: AuthenticatedRequest, res: Response, next) => {
+    try {
+      const result = await authService.resendVerificationForAuthenticatedUser(req.user!.userId);
+      res.json({
+        success: true,
+        data: result,
+        meta: { timestamp: new Date().toISOString() }
+      } satisfies ApiResponse);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
 
 router.post('/forgot-password', authRateLimiter, async (req: Request, res: Response, next) => {
   try {

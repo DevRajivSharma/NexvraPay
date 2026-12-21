@@ -31,7 +31,7 @@ class MockPaymentRepository implements IPaymentRepository {
 
     // Notice: if data.idempotencyKey is undefined/null (or non-string), it is NOT indexed, so multiple documents without idempotencyKey never conflict.
     const id = `pay_${Date.now()}_${Math.random().toString(36).substring(7)}`;
-    const record = { _id: id, id, merchantId, ...data };
+    const record = { _id: id, id, merchantId, createdAt: new Date(), updatedAt: new Date(), ...data };
     this.payments.set(`${merchantId}:${id}`, record);
     return record;
   }

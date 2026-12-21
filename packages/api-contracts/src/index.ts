@@ -9,7 +9,8 @@ import {
   TemplateLifecycleStatus,
   Merchant,
   MerchantBankAccount,
-  AndroidDevice
+  AndroidDevice,
+  EnvironmentType
 } from '@nexvrapay/shared-types';
 
 export type {
@@ -145,9 +146,30 @@ export interface CreatePaymentRequestInput {
   idempotencyKey?: string;
 }
 
+/** JSON payment representation shared by creation, retrieval, and listing. */
+export interface PaymentDto extends Omit<PaymentRequest, 'bankName' | 'accountSuffix' | 'evidenceSummary' | 'expiresAt' | 'createdAt' | 'updatedAt'> {
+  environment: EnvironmentType;
+  amountRupees: number;
+  bankName?: string | null;
+  accountSuffix?: string | null;
+  evidenceSummary?: Omit<PaymentRequest['evidenceSummary'], 'verifiedAt'> & { verifiedAt?: string };
+  expiresAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PaymentListResponse {
+  items: PaymentDto[];
+  payments: PaymentDto[];
+  total: number;
+  limit: number;
+  skip: number;
+}
+
 export interface PaymentDetailsResponse {
-  payment: PaymentRequest;
+  payment: PaymentDto;
   qrCodeUrl: string;
+  checkoutUrl: string;
   dualSourceStatus: {
     hasEmailEvidence: boolean;
     hasAndroidEvidence: boolean;

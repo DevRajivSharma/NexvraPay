@@ -3,7 +3,7 @@ import mongoose from 'mongoose';
 import { PaymentRequestModel, MerchantBankAccountModel, findMerchantByIdDefensive } from '../../database/models.js';
 import { requireAuth, requireScope, requireMerchantSession, AuthenticatedRequest } from '../../middleware/auth.js';
 import { CreatePaymentRequestSchema } from '@nexvrapay/validation';
-import { ApiResponse, CancelPaymentResponse } from '@nexvrapay/api-contracts';
+import { ApiResponse, CancelPaymentResponse, PaymentDetailsResponse, PaymentDto, PaymentListResponse } from '@nexvrapay/api-contracts';
 import { PaymentStatus, EnvironmentType } from '@nexvrapay/shared-types';
 import { UpiAdapterFactory } from '@nexvrapay/upi-adapter';
 import { security } from '../../utils/security.js';
@@ -14,6 +14,59 @@ function buildSandboxQrDataUrl(checkoutReference: string, amountPaise: number): 
   const amountText = `INR ${(amountPaise / 100).toFixed(2)}`;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240"><rect width="240" height="240" rx="16" fill="#FEF3C7" stroke="#F59E0B" stroke-width="4"/><text x="120" y="90" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="#92400E">NEXVRA PAY TEST MODE</text><text x="120" y="118" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#92400E">NON-PAYABLE SIMULATION</text><text x="120" y="150" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#78350F">${amountText}</text><text x="120" y="176" text-anchor="middle" font-family="monospace" font-size="10" fill="#92400E">${checkoutReference.slice(0, 18)}</text></svg>`;
   return `data:image/svg+xml;base64,${Buffer.from(svg, 'utf8').toString('base64')}`;
+}
+
+type ObjectId = mongoose.Types.ObjectId;
+type StoredPayment = Omit<PaymentDto, 'id' | 'amountRupees' | 'merchantId' | 'bankAccountId' | 'evidenceSummary' | 'expiresAt' | 'createdAt' | 'updatedAt'> & {
+  _id: ObjectId | string;
+  merchantId: ObjectId | string;
+  bankAccountId?: ObjectId | string | null;
+  evidenceSummary?: Omit<NonNullable<PaymentDto['evidenceSummary']>, 'emailEvidenceId' | 'androidEvidenceId' | 'verifiedAt'> & {
+    emailEvidenceId?: ObjectId | string;
+    androidEvidenceId?: ObjectId | string;
+    verifiedAt?: Date | string;
+  };
+  expiresAt: Date | string;
+  createdAt?: Date | string;
+  updatedAt?: Date | string;
+};
+
+function serializePayment(payment: StoredPayment): PaymentDto {
+  const { evidenceSummary } = payment;
+  const createdAt = payment.createdAt ?? new mongoose.Types.ObjectId(payment._id).getTimestamp();
+  return {
+    id: payment._id.toString(),
+    merchantId: payment.merchantId.toString(),
+    environment: payment.environment || 'PRODUCTION',
+    orderId: payment.orderId,
+    amountPaise: payment.amountPaise,
+    amountRupees: payment.amountPaise / 100,
+    currency: payment.currency || 'INR',
+    description: payment.description,
+    merchantVpa: payment.merchantVpa,
+    merchantName: payment.merchantName,
+    bankAccountId: payment.bankAccountId?.toString() ?? null,
+    bankName: payment.bankName || null,
+    accountSuffix: payment.accountSuffix || null,
+    upiUri: payment.upiUri,
+    qrDataUrl: payment.qrDataUrl,
+    checkoutReference: payment.checkoutReference,
+    idempotencyKey: payment.idempotencyKey,
+    status: payment.status,
+    reviewReason: payment.reviewReason,
+    evidenceSummary: evidenceSummary ? {
+      hasEmailEvidence: evidenceSummary.hasEmailEvidence === true,
+      hasAndroidEvidence: evidenceSummary.hasAndroidEvidence === true,
+      emailEvidenceId: evidenceSummary.emailEvidenceId?.toString(),
+      androidEvidenceId: evidenceSummary.androidEvidenceId?.toString(),
+      utr: evidenceSummary.utr,
+      matchedAmountPaise: evidenceSummary.matchedAmountPaise,
+      verifiedAt: evidenceSummary.verifiedAt ? new Date(evidenceSummary.verifiedAt).toISOString() : undefined
+    } : undefined,
+    expiresAt: new Date(payment.expiresAt).toISOString(),
+    createdAt: new Date(createdAt).toISOString(),
+    updatedAt: new Date(payment.updatedAt ?? createdAt).toISOString()
+  };
 }
 
 export interface IPaymentRepository {
@@ -392,32 +445,9 @@ export class PaymentService {
     };
   }
 
-  private formatPaymentResponse(payment: any) {
+  private formatPaymentResponse(payment: any): PaymentDetailsResponse {
     return {
-      payment: {
-        id: payment._id.toString(),
-        merchantId: payment.merchantId.toString(),
-        environment: payment.environment || 'PRODUCTION',
-        orderId: payment.orderId,
-        amountPaise: payment.amountPaise,
-        currency: payment.currency || 'INR',
-        description: payment.description,
-        merchantVpa: payment.merchantVpa,
-        merchantName: payment.merchantName,
-        bankAccountId: payment.bankAccountId ? payment.bankAccountId.toString() : null,
-        bankName: payment.bankName || null,
-        accountSuffix: payment.accountSuffix || null,
-        upiUri: payment.upiUri,
-        qrDataUrl: payment.qrDataUrl,
-        checkoutReference: payment.checkoutReference,
-        idempotencyKey: payment.idempotencyKey,
-        status: payment.status,
-        reviewReason: payment.reviewReason,
-        evidenceSummary: payment.evidenceSummary,
-        expiresAt: payment.expiresAt,
-        createdAt: payment.createdAt,
-        updatedAt: payment.updatedAt
-      },
+      payment: serializePayment(payment),
       qrCodeUrl: payment.qrDataUrl,
       checkoutUrl: `/checkout/${payment.checkoutReference}`,
       dualSourceStatus: {
@@ -463,24 +493,9 @@ router.get('/', requireScope('payments:read'), async (req: AuthenticatedRequest,
     const skip = typeof req.query.skip === 'string' ? parseInt(req.query.skip, 10) : 0;
 
     const { items, total } = await paymentService.listPayments(merchantId, { status, limit, skip, environment });
-    const formattedItems = items.map(item => ({
-      id: item._id.toString(),
-      environment: item.environment || 'PRODUCTION',
-      orderId: item.orderId,
-      amountPaise: item.amountPaise,
-      amountRupees: item.amountPaise / 100,
-      status: item.status,
-      reviewReason: item.reviewReason,
-      checkoutReference: item.checkoutReference,
-      bankAccountId: item.bankAccountId ? item.bankAccountId.toString() : null,
-      bankName: item.bankName || null,
-      accountSuffix: item.accountSuffix || null,
-      evidenceSummary: item.evidenceSummary,
-      expiresAt: item.expiresAt,
-      createdAt: item.createdAt
-    }));
+    const formattedItems = items.map(serializePayment);
 
-    const response: ApiResponse = {
+    const response: ApiResponse<PaymentListResponse> = {
       success: true,
       data: {
         items: formattedItems,

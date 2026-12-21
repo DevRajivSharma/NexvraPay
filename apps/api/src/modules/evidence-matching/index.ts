@@ -1,5 +1,5 @@
 import { Router, Response } from 'express';
-import mongoose from 'mongoose';
+import mongoose, { type ClientSession } from 'mongoose';
 import {
   PaymentStatus,
   EvidenceStatus,
@@ -17,8 +17,8 @@ import {
   ReconciliationCaseModel
 } from '../../database/models.js';
 import { requireAuth, AuthenticatedRequest } from '../../middleware/auth.js';
-import { defaultWebhookService } from '../webhooks/webhook.service.js';
 import { platformConfigService } from '../admin/platform-config.service.js';
+import { CONFLICTING_AMOUNT_FOR_SAME_UTR } from '../evidence/evidence-ingestion.service.js';
 
 export interface MatchResult {
   matched: boolean;
@@ -45,20 +45,22 @@ export interface IMatchingRepository {
 }
 
 export class MongoMatchingRepository implements IMatchingRepository {
+  constructor(private session: ClientSession | null = null) {}
+
   async findEvidenceById(merchantId: string, evidenceId: string): Promise<any> {
-    return PaymentEvidenceModel.findOne({ _id: evidenceId, merchantId });
+    return PaymentEvidenceModel.findOne({ _id: evidenceId, merchantId }).session(this.session);
   }
 
   async findAssocsByUtr(merchantId: string, utr: string, environment: EnvironmentType = 'PRODUCTION'): Promise<any[]> {
-    return PaymentEvidenceAssociationModel.find({ merchantId, environment, matchedUtr: utr });
+    return PaymentEvidenceAssociationModel.find({ merchantId, environment, matchedUtr: utr }).session(this.session);
   }
 
   async findAssocsByEvidenceId(merchantId: string, evidenceId: string): Promise<any> {
-    return PaymentEvidenceAssociationModel.findOne({ merchantId, evidenceId });
+    return PaymentEvidenceAssociationModel.findOne({ merchantId, evidenceId }).session(this.session);
   }
 
   async findAssocsByPaymentId(merchantId: string, paymentRequestId: string): Promise<any[]> {
-    return PaymentEvidenceAssociationModel.find({ merchantId, paymentRequestId });
+    return PaymentEvidenceAssociationModel.find({ merchantId, paymentRequestId }).session(this.session);
   }
 
   async findCandidatePayments(
@@ -72,41 +74,41 @@ export class MongoMatchingRepository implements IMatchingRepository {
       environment,
       amountPaise,
       status: { $in: statuses }
-    }).sort({ createdAt: 1 });
+    }).sort({ createdAt: 1 }).session(this.session);
   }
 
   async findPaymentById(merchantId: string, paymentId: string): Promise<any> {
-    return PaymentRequestModel.findOne({ _id: paymentId, merchantId });
+    return PaymentRequestModel.findOne({ _id: paymentId, merchantId }).session(this.session);
   }
 
   async savePayment(payment: any): Promise<any> {
     if (typeof payment.save === 'function') {
-      return payment.save();
+      return payment.save({ session: this.session });
     }
-    return PaymentRequestModel.updateOne({ _id: payment._id || payment.id }, { $set: payment });
+    return PaymentRequestModel.updateOne({ _id: payment._id || payment.id, merchantId: payment.merchantId, environment: payment.environment }, { $set: payment }).session(this.session);
   }
 
   async saveEvidence(evidence: any): Promise<any> {
     if (typeof evidence.save === 'function') {
-      return evidence.save();
+      return evidence.save({ session: this.session });
     }
-    return PaymentEvidenceModel.updateOne({ _id: evidence._id || evidence.id }, { $set: evidence });
+    return PaymentEvidenceModel.updateOne({ _id: evidence._id || evidence.id, merchantId: evidence.merchantId, environment: evidence.environment }, { $set: evidence }).session(this.session);
   }
 
   async createAssociation(data: any): Promise<any> {
-    return PaymentEvidenceAssociationModel.create(data);
+    return new PaymentEvidenceAssociationModel(data).save({ session: this.session });
   }
 
   async createOutboxEvent(data: any): Promise<any> {
-    return OutboxEventModel.create(data);
+    return new OutboxEventModel(data).save({ session: this.session });
   }
 
   async createAuditLog(data: any): Promise<any> {
-    return AuditLogModel.create(data);
+    return new AuditLogModel(data).save({ session: this.session });
   }
 
   async createReconciliationCase(data: any): Promise<any> {
-    return ReconciliationCaseModel.create(data);
+    return new ReconciliationCaseModel(data).save({ session: this.session });
   }
 
   async findUnmatchedEvidence(merchantId: string): Promise<any[]> {
@@ -264,6 +266,21 @@ export class EvidenceMatchingService {
   ): Promise<MatchResult> {
     if (!merchantId) throw new Error('merchantId is required');
 
+    if (this.repo instanceof MongoMatchingRepository) {
+      const evidenceId = evidenceDocOrId instanceof mongoose.Types.ObjectId || typeof evidenceDocOrId === 'string'
+        ? evidenceDocOrId
+        : evidenceDocOrId?._id ?? evidenceDocOrId?.id;
+      if (!mongoose.isValidObjectId(evidenceId)) {
+        return { matched: false, reason: 'Evidence record not found' };
+      }
+      return mongoose.connection.transaction(session =>
+        new EvidenceMatchingService(new MongoMatchingRepository(session)).match(merchantId, evidenceId.toString())
+      );
+    }
+    return this.match(merchantId, evidenceDocOrId);
+  }
+
+  private async match(merchantId: string, evidenceDocOrId: any): Promise<MatchResult> {
     let evidence = evidenceDocOrId;
     if (typeof evidenceDocOrId === 'string' || (mongoose.isValidObjectId && mongoose.isValidObjectId(evidenceDocOrId))) {
       evidence = await this.repo.findEvidenceById(merchantId, evidenceDocOrId.toString());
@@ -278,8 +295,11 @@ export class EvidenceMatchingService {
       return { matched: false, reason: 'Evidence does not belong to this merchant' };
     }
 
-    // Only UNMATCHED evidence is eligible for auto-matching
-    if (evidence.status !== EvidenceStatus.UNMATCHED) {
+    // Ingestion flags contradictory amounts before matching. Such evidence can
+    // only escalate the payment already bound to its UTR.
+    const amountConflict = evidence.status === EvidenceStatus.REVIEW_REQUIRED &&
+      evidence.rejectionReason === CONFLICTING_AMOUNT_FOR_SAME_UTR;
+    if (evidence.status !== EvidenceStatus.UNMATCHED && !amountConflict) {
       return { matched: false, reason: `Evidence status is ${evidence.status}, not UNMATCHED` };
     }
 
@@ -419,6 +439,10 @@ export class EvidenceMatchingService {
         return { matched: false, reason: 'Cross-environment evidence matching is forbidden' };
       }
 
+      if (targetPayment.status === PaymentStatus.REVIEW_REQUIRED) {
+        return { matched: false, reason: 'Payment already requires review' };
+      }
+
       if (targetPayment.status === PaymentStatus.CANCELLED) {
         evidence.status = EvidenceStatus.REVIEW_REQUIRED;
         evidence.rejectionReason = 'EVIDENCE_FOR_CANCELLED_PAYMENT';
@@ -440,33 +464,48 @@ export class EvidenceMatchingService {
 
       // Check amount match for same UTR (Scenario F)
       if (targetPayment.amountPaise !== evidence.amountPaise) {
+        const previousStatus = targetPayment.status;
         targetPayment.status = PaymentStatus.REVIEW_REQUIRED;
         targetPayment.reviewReason = 'AMOUNT_MISMATCH_FOR_SAME_UTR';
         await this.repo.savePayment(targetPayment);
 
         evidence.status = EvidenceStatus.REVIEW_REQUIRED;
-        evidence.rejectionReason = 'AMOUNT_MISMATCH_FOR_SAME_UTR';
+        evidence.rejectionReason ||= 'AMOUNT_MISMATCH_FOR_SAME_UTR';
         await this.repo.saveEvidence(evidence);
 
         await this.repo.createReconciliationCase({
           merchantId,
+          environment: evEnv,
           paymentRequestId: targetPayment._id || targetPayment.id,
           evidenceId: evidence._id || evidence.id,
           caseType: 'AMOUNT_MISMATCH',
           severity: 'HIGH',
           reason: 'AMOUNT_MISMATCH',
           status: 'OPEN',
+          utr: evidence.utr,
+          expectedAmountPaise: targetPayment.amountPaise,
+          receivedAmountPaise: evidence.amountPaise,
+          hasEmailEvidence: targetPayment.evidenceSummary?.hasEmailEvidence === true,
+          hasAndroidEvidence: targetPayment.evidenceSummary?.hasAndroidEvidence === true,
           resolutionNotes: `Expected ₹${(targetPayment.amountPaise / 100).toFixed(2)}, received ₹${(evidence.amountPaise / 100).toFixed(2)} for UTR ${evidence.utr}`
         });
 
+        await this.recordPaymentTransition(merchantId, evEnv, targetPayment, previousStatus, evidence);
         return {
           matched: false,
-          previousPaymentStatus: targetPayment.status,
+          paymentRequestId: boundPaymentId,
+          previousPaymentStatus: previousStatus,
           newPaymentStatus: PaymentStatus.REVIEW_REQUIRED,
           reason: 'Same UTR but different amounts resulted in REVIEW_REQUIRED.'
         };
       }
+      if (amountConflict) {
+        return { matched: false, reason: 'Evidence flagged for amount review cannot be matched' };
+      }
     } else {
+      if (amountConflict) {
+        return { matched: false, reason: 'Amount conflict has no payment bound to this UTR' };
+      }
       // Find open candidate payments matching EXACT amountPaise within the same environment
       const candidatePayments = await this.repo.findCandidatePayments(
         merchantId,
@@ -494,31 +533,6 @@ export class EvidenceMatchingService {
           payment.evidenceSummary.utr !== evidence.utr
         ) {
           continue;
-        }
-
-        // Amount mismatch check if payment already bound to this UTR
-        if (payment.evidenceSummary?.utr === evidence.utr && payment.amountPaise !== evidence.amountPaise) {
-          payment.status = PaymentStatus.REVIEW_REQUIRED;
-          payment.reviewReason = 'AMOUNT_MISMATCH_FOR_SAME_UTR';
-          await this.repo.savePayment(payment);
-
-          evidence.status = EvidenceStatus.REVIEW_REQUIRED;
-          evidence.rejectionReason = 'AMOUNT_MISMATCH_FOR_SAME_UTR';
-          await this.repo.saveEvidence(evidence);
-
-          await this.repo.createReconciliationCase({
-            merchantId,
-            paymentRequestId: payment._id || payment.id,
-            evidenceId: evidence._id || evidence.id,
-            reason: 'AMOUNT_MISMATCH',
-            status: 'OPEN'
-          });
-
-          return {
-            matched: false,
-            newPaymentStatus: PaymentStatus.REVIEW_REQUIRED,
-            reason: 'Same UTR but different amounts resulted in REVIEW_REQUIRED.'
-          };
         }
 
         // Time window check: Historical evidence beyond matching window cannot match
@@ -693,7 +707,26 @@ export class EvidenceMatchingService {
       associatedBy: 'AUTO_MATCH'
     });
 
-    // 7. Write Transactional Outbox Event
+    await this.recordPaymentTransition(merchantId, evEnv, targetPayment, previousStatus, evidence);
+
+    return {
+      matched: true,
+      paymentRequestId: targetPaymentIdStr,
+      previousPaymentStatus: previousStatus,
+      newPaymentStatus: newStatus,
+      reason: reviewReason
+    };
+  }
+
+  private async recordPaymentTransition(
+    merchantId: string,
+    evEnv: EnvironmentType,
+    targetPayment: any,
+    previousStatus: PaymentStatus,
+    evidence: any
+  ): Promise<void> {
+    const targetPaymentIdStr = (targetPayment._id || targetPayment.id).toString();
+    const newStatus = targetPayment.status;
     const outboxEventType =
       newStatus === PaymentStatus.SUCCESS
         ? WebhookEventType.PAYMENT_SUCCESS
@@ -726,46 +759,22 @@ export class EvidenceMatchingService {
       status: 'PENDING'
     });
 
-    // 8. Dispatch Webhook Event
-    try {
-      await defaultWebhookService.dispatchEvent(merchantId, outboxEventType, {
-        environment: evEnv,
-        paymentRequestId: targetPaymentIdStr,
-        orderId: targetPayment.orderId,
-        amountPaise: targetPayment.amountPaise,
-        status: newStatus,
-        reviewReason: targetPayment.reviewReason,
-        evidenceChannel: evidence.channel,
-        utr: evidence.utr
-      }, evEnv);
-    } catch {
-      // Non-blocking in test/mock environments
-    }
-
-    // 9. Write Security Audit Log
     await this.repo.createAuditLog({
       merchantId,
+      environment: evEnv,
       action: 'PAYMENT_STATUS_TRANSITION',
       resource: 'payment_requests',
       resourceId: targetPaymentIdStr,
       details: {
         fromStatus: previousStatus,
         toStatus: newStatus,
-        reviewReason,
-        evidenceId: evidenceIdFinalStr,
+        reviewReason: targetPayment.reviewReason,
+        evidenceId: (evidence._id || evidence.id).toString(),
         evidenceChannel: evidence.channel,
         utr: evidence.utr,
         amountPaise: evidence.amountPaise
       }
     });
-
-    return {
-      matched: true,
-      paymentRequestId: targetPaymentIdStr,
-      previousPaymentStatus: previousStatus,
-      newPaymentStatus: newStatus,
-      reason: reviewReason
-    };
   }
 
   /**

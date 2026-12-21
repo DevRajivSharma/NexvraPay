@@ -26,7 +26,7 @@ import {
   findMerchantByIdDefensive,
   flexibleIdQuery
 } from '../../database/models.js';
-import { EvidenceIngestionService } from '../evidence/evidence-ingestion.service.js';
+import { CONFLICTING_AMOUNT_FOR_SAME_UTR, EvidenceIngestionService } from '../evidence/evidence-ingestion.service.js';
 import { TemplateManager } from '../templates/template-manager.js';
 
 const router = Router();
@@ -678,8 +678,11 @@ async function processNotificationIngestion(
     }
   }, { trustedProvenance: 'ANDROID_COMPANION_DEVICE' });
 
-  // 9. Auto-match evidence against open payments if UNMATCHED
-  if (result.evidenceId && result.evidenceStatus === EvidenceStatus.UNMATCHED) {
+  // Forward amount conflicts for review without treating them as matching evidence.
+  if (result.evidenceId && initialStatus === EvidenceStatus.UNMATCHED && (
+    result.evidenceStatus === EvidenceStatus.UNMATCHED ||
+    (result.evidenceStatus === EvidenceStatus.REVIEW_REQUIRED && result.rejectionReason === CONFLICTING_AMOUNT_FOR_SAME_UTR)
+  )) {
     try {
       if (mongoose.connection.readyState === 1) {
         const { defaultEvidenceMatchingService } = await import('../evidence-matching/index.js');

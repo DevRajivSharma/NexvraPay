@@ -82,6 +82,8 @@ await nexvra.payments.cancel(created.payment.id);
 
 > **Important:** A customer browser redirect back from checkout is **not** proof of payment. Always verify payment status via signed webhooks or `nexvra.payments.get(id)`.
 
+Each entry in `list.items` and its compatibility alias `list.payments` has the same `PaymentDto` fields as `payments.get(id).payment` on the updated API. Dates are ISO 8601 strings, and unavailable bank fields are `null`. The list envelope includes `total`, `limit`, and `skip`.
+
 ## 6. Payment Links
 
 ```ts

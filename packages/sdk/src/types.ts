@@ -86,6 +86,7 @@ export interface PaymentDto {
   environment: EnvironmentType;
   orderId: string;
   amountPaise: number;
+  amountRupees: number;
   currency: string;
   description?: string;
   merchantVpa: string;

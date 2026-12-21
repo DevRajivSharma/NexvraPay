@@ -12,6 +12,8 @@ import {
 import { EvidenceNormalizer, RawEvidenceInput } from './evidence-normalizer.js';
 import { EvidenceSecurity } from './evidence-security.js';
 
+export const CONFLICTING_AMOUNT_FOR_SAME_UTR = 'CONFLICTING_AMOUNT_FOR_SAME_UTR';
+
 export interface IngestionResult {
   attemptId: string;
   isDuplicate: boolean;
@@ -139,20 +141,20 @@ export class EvidenceIngestionService {
           (doc: any) => doc.amountPaise !== normalized.amountPaise
         );
 
-        if (conflictingDoc) {
+        if (conflictingDoc && initialStatus === EvidenceStatus.UNMATCHED) {
           // Flag conflicting documents as REVIEW_REQUIRED
           if (this.repository.updateEvidenceStatus) {
             await this.repository.updateEvidenceStatus(
               input.merchantId,
               (conflictingDoc._id || conflictingDoc.id).toString(),
               EvidenceStatus.REVIEW_REQUIRED,
-              'CONFLICTING_AMOUNT_FOR_SAME_UTR'
+              CONFLICTING_AMOUNT_FOR_SAME_UTR
             );
           }
 
           initialStatus = EvidenceStatus.REVIEW_REQUIRED;
-          rejectionReason = 'CONFLICTING_AMOUNT_FOR_SAME_UTR';
-        } else if (!existing) {
+          rejectionReason = CONFLICTING_AMOUNT_FOR_SAME_UTR;
+        } else if (!conflictingDoc && !existing) {
           // If amounts match, check if this SAME channel already recorded this UTR
           const sameChannelDoc = existingUtrDocs.find(
             (doc: any) => doc.channel === channel

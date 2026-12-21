@@ -2,6 +2,8 @@
 
 ## 0.1.0-beta.1
 
+- Documented the shared payment detail and list contract, including `amountRupees` and pagination aliases.
+
 - Standalone `nexvrapay` Node.js SDK prepared for public beta release (ESM, CommonJS, and TypeScript declarations).
 - Zero runtime dependencies (uses Node.js 20+ native `fetch`, `AbortController`, and `node:crypto`).
 - Added `NexvraPay` default and named export (`NexvraPayClient` alias, deprecated `RgsLedgerClient` alias).

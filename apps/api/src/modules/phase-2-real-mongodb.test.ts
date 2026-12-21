@@ -5,6 +5,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
+import { createHash } from 'node:crypto';
+import type { Server } from 'node:http';
 import mongoose from 'mongoose';
 
 process.env.NODE_ENV = 'test';
@@ -23,15 +25,21 @@ import {
   PaymentEvidenceModel,
   PaymentEvidenceAssociationModel,
   WebhookEndpointModel,
-  ReconciliationCaseModel
+  ReconciliationCaseModel,
+  ApiCredentialModel,
+  OutboxEventModel,
+  WebhookEventModel
 } from '../database/models.js';
+import { createApp } from '../app.js';
+import type { PaymentDto as SdkPaymentDto } from '@nexvrapay/sdk';
+import type { ApiResponse, PaymentListResponse } from '@nexvrapay/api-contracts';
 import { MongoPaymentRepository, PaymentService } from './payments/index.js';
 import { EvidenceIngestionService, MongoEvidenceIngestionRepository } from './evidence/evidence-ingestion.service.js';
 import { EvidenceMatchingService, MongoMatchingRepository } from './evidence-matching/index.js';
 import { SandboxSimulationService } from './sandbox/sandbox-simulation.service.js';
 import { BackgroundJobService } from './background-jobs/index.js';
 import { runEnvironmentMigration, MigrationDbLike } from '../../../../infrastructure/scripts/migrate-environment-isolation.js';
-import { EvidenceProvider, PaymentStatus, TransactionType } from '@nexvrapay/shared-types';
+import { EvidenceProvider, EvidenceStatus, PaymentStatus, TransactionType, WebhookEventType } from '@nexvrapay/shared-types';
 
 function findMongodExecutable(): string | null {
   const candidates = [
@@ -81,6 +89,10 @@ describe('Phase 2 — Real MongoDB Database & Index Isolation Integration Suite'
   let dbDir = '';
   let merchantAId = '';
   let merchantBId = '';
+  let server: Server | undefined;
+  let apiUrl: string;
+  const secret = 'local-mongo-fixture-secret';
+  const authHeaders = { 'X-Api-Key': 'rgs_test_mongo_fixture', 'X-Api-Secret': secret };
 
   before(async () => {
     if (!mongodPath) {
@@ -88,12 +100,21 @@ describe('Phase 2 — Real MongoDB Database & Index Isolation Integration Suite'
     }
     const port = await getFreePort();
     dbDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexvrapay-mongo-test-'));
-    mongodProc = spawn(mongodPath, ['--dbpath', dbDir, '--port', String(port), '--bind_ip', '127.0.0.1', '--quiet'], {
+    const replicaSet = 'nexvrapay_fixture';
+    mongodProc = spawn(mongodPath, ['--dbpath', dbDir, '--port', String(port), '--bind_ip', '127.0.0.1', '--replSet', replicaSet, '--quiet'], {
       stdio: 'ignore'
     });
     await waitForPort(port);
 
-    const uri = `mongodb://127.0.0.1:${port}/nexvrapay_phase3_integration_test`;
+    const bootstrap = new mongoose.mongo.MongoClient(`mongodb://127.0.0.1:${port}/?directConnection=true`);
+    try {
+      await bootstrap.db('admin').command({
+        replSetInitiate: { _id: replicaSet, members: [{ _id: 0, host: `127.0.0.1:${port}` }] }
+      });
+    } finally {
+      await bootstrap.close();
+    }
+    const uri = `mongodb://127.0.0.1:${port}/nexvrapay_phase3_integration_test?replicaSet=${replicaSet}`;
     process.env.MONGODB_URI = uri;
     await mongoose.connect(uri, { autoIndex: true });
 
@@ -121,6 +142,22 @@ describe('Phase 2 — Real MongoDB Database & Index Isolation Integration Suite'
     });
     merchantAId = mA._id.toString();
     merchantBId = mB._id.toString();
+    await ApiCredentialModel.create({
+      merchantId: merchantAId,
+      environment: 'SANDBOX',
+      name: 'Loopback integration fixture',
+      keyId: authHeaders['X-Api-Key'],
+      keyPrefix: 'rgs_test_mongo',
+      secretHash: createHash('sha256').update(secret).digest('hex'),
+      scopes: ['payments:read', 'payments:write'],
+      isActive: true
+    });
+    await new Promise<void>((resolve) => {
+      server = createApp().listen(0, '127.0.0.1', () => {
+        apiUrl = `http://127.0.0.1:${(server!.address() as net.AddressInfo).port}/api/v1`;
+        resolve();
+      });
+    });
 
     for (const [mId, email, suffix, vpa, fp] of [
       [mA._id, 'alpha@example.com', '1111', 'alpha@okaxis', 'fp_alpha_test'],
@@ -185,6 +222,9 @@ describe('Phase 2 — Real MongoDB Database & Index Isolation Integration Suite'
   });
 
   after(async () => {
+    if (server) {
+      await new Promise<void>((resolve, reject) => server!.close(error => error ? reject(error) : resolve()));
+    }
     if (mongoose.connection.readyState === 1) {
       await mongoose.disconnect();
     }
@@ -195,6 +235,175 @@ describe('Phase 2 — Real MongoDB Database & Index Isolation Integration Suite'
     if (dbDir && fs.existsSync(dbDir)) {
       fs.rmSync(dbDir, { recursive: true, force: true });
     }
+  });
+
+  it('returns structured 400 responses for invalid payment amounts without creating records', async (t) => {
+    if (!mongodPath) return t.skip('mongod executable not available');
+    for (const amountPaise of ['not-an-amount', 0, -5, 100.5]) {
+      const orderId = 'NEXVRA-BETA-QA-INVALID';
+      const response = await fetch(`${apiUrl}/payments`, {
+        method: 'POST',
+        headers: { ...authHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderId, amountPaise })
+      });
+      assert.equal(await PaymentRequestModel.countDocuments({ merchantId: merchantAId, environment: 'SANDBOX', orderId }), 0);
+      assert.equal(response.status, 400);
+      const json = await response.json();
+      assert.equal(json.error.code, 'VALIDATION_ERROR');
+      assert.ok(json.error.details.some((issue: { path: string[] }) => issue.path.join('.') === 'amountPaise'));
+      assert.ok(!JSON.stringify(json).includes('ZodError'));
+      assert.ok(!JSON.stringify(json).includes('not-an-amount'));
+    }
+    const malformed = await fetch(`${apiUrl}/payments`, {
+      method: 'POST',
+      headers: { ...authHeaders, 'Content-Type': 'application/json' },
+      body: '{"amountPaise":'
+    });
+    assert.equal(malformed.status, 400);
+    assert.deepEqual((await malformed.json()).error, {
+      code: 'VALIDATION_ERROR', message: 'Request body contains invalid JSON'
+    });
+    const sandboxValidation = await fetch(`${apiUrl}/sandbox/simulate`, {
+      method: 'POST',
+      headers: { ...authHeaders, 'Content-Type': 'application/json' },
+      body: '{}'
+    });
+    assert.equal(sandboxValidation.status, 400);
+    assert.equal((await sandboxValidation.json()).error.code, 'VALIDATION_ERROR');
+  });
+
+  it('serves the SDK payment DTO in both list aliases and retrieval with tenant-scoped pagination', async (t) => {
+    if (!mongodPath) return t.skip('mongod executable not available');
+    const before = await fetch(`${apiUrl}/payments?limit=1`, { headers: authHeaders }).then(r => r.json());
+    const service = new PaymentService(new MongoPaymentRepository());
+    await service.createPayment(merchantBId, { orderId: 'LIST-OTHER-MERCHANT', amountPaise: 14700 }, 'SANDBOX');
+    await service.createPayment(merchantAId, { orderId: 'LIST-OTHER-ENVIRONMENT', amountPaise: 14700 }, 'PRODUCTION');
+    const created = await fetch(`${apiUrl}/payments`, {
+      method: 'POST',
+      headers: { ...authHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orderId: 'LIST-SDK-DTO', amountPaise: 21458, description: 'Public fixture' })
+    });
+    assert.equal(created.status, 201);
+    const { payment } = (await created.json()).data;
+    const listResponse = await fetch(`${apiUrl}/payments?limit=1&skip=0`, { headers: authHeaders });
+    assert.equal(listResponse.status, 200);
+    const { data } = (await listResponse.json()) as ApiResponse<PaymentListResponse>;
+    assert.ok(data);
+    const { items, payments, total, limit, skip } = data;
+    const listed: SdkPaymentDto = items[0]!;
+    const retrieval = await fetch(`${apiUrl}/payments/${payment.id}`, { headers: authHeaders });
+    assert.equal(retrieval.status, 200);
+    assert.deepEqual(listed, (await retrieval.json()).data.payment);
+    assert.equal(listed.merchantId, merchantAId);
+    assert.equal(listed.description, 'Public fixture');
+    assert.equal(listed.environment, 'SANDBOX');
+    assert.equal(listed.bankAccountId, null);
+    assert.equal(listed.bankName, 'NexvraPay Sandbox Simulator');
+    assert.equal(listed.accountSuffix, 'TEST');
+    assert.equal(listed.updatedAt, new Date(listed.updatedAt).toISOString());
+    assert.equal(listed.createdAt, new Date(listed.createdAt).toISOString());
+    assert.equal(listed.expiresAt, new Date(listed.expiresAt).toISOString());
+    assert.ok(!('_id' in listed) && !('paymentLinkRef' in listed) && !('purpose' in listed));
+    assert.deepEqual(items, payments);
+    assert.equal(total, before.data.total + 1);
+    assert.equal(limit, 1);
+    assert.equal(skip, 0);
+    const nextPage = await fetch(`${apiUrl}/payments?limit=1&skip=1`, { headers: authHeaders }).then(r => r.json());
+    assert.equal(nextPage.data.skip, 1);
+    assert.equal(nextPage.data.items[0]?.id, before.data.items[0]?.id);
+    const override = await fetch(`${apiUrl}/payments?environment=PRODUCTION`, { headers: authHeaders });
+    assert.equal(override.status, 403);
+  });
+
+  it('atomically reviews a Sandbox amount conflict, keeps it in review, and publishes one review event', async (t) => {
+    if (!mongodPath) return t.skip('mongod executable not available');
+    const service = new PaymentService(new MongoPaymentRepository());
+    const ingester = new EvidenceIngestionService(new MongoEvidenceIngestionRepository());
+    const matcher = new EvidenceMatchingService(new MongoMatchingRepository());
+    const simulator = new SandboxSimulationService(ingester, matcher);
+    const { payment } = await service.createPayment(merchantAId, { orderId: 'SAME-UTR-CONFLICT', amountPaise: 43889 }, 'SANDBOX');
+    const { payment: otherTenant } = await service.createPayment(merchantBId, { orderId: 'SAME-UTR-CONFLICT', amountPaise: 43889 }, 'SANDBOX');
+    const { payment: otherEnv } = await service.createPayment(merchantAId, { orderId: 'SAME-UTR-CONFLICT', amountPaise: 43889 }, 'PRODUCTION');
+    const utr = 'SBXLOCAL1234';
+    await simulator.simulate(merchantBId, { paymentId: otherTenant.id, scenario: 'EMAIL_ONLY', customUtr: utr });
+    const request = { paymentId: payment.id, scenario: 'CONFLICTING_EVIDENCE', customUtr: utr };
+    const applied = await simulator.simulate(merchantAId, request);
+    assert.equal(applied.currentStatus, PaymentStatus.REVIEW_REQUIRED);
+    const scope = { merchantId: merchantAId, environment: 'SANDBOX', utr };
+    const evidence = await PaymentEvidenceModel.find(scope).lean();
+    assert.equal(evidence.length, 2);
+    assert.ok(evidence.every(item => item.status === EvidenceStatus.REVIEW_REQUIRED));
+    assert.equal(await PaymentEvidenceAssociationModel.countDocuments({ merchantId: merchantAId, environment: 'SANDBOX', paymentRequestId: payment.id }), 1);
+    // Simulate a queued legitimate matching alert that was classified before review.
+    const conflict = evidence.find(item => item.provider === EvidenceProvider.ANDROID_COMPANION)!;
+    const queued = await PaymentEvidenceModel.create({
+      ...scope,
+      channel: conflict.channel,
+      provider: conflict.provider,
+      source: conflict.source,
+      providerMessageId: 'queued-correct-android',
+      senderOrPackage: conflict.senderOrPackage,
+      amountPaise: payment.amountPaise,
+      transactionType: TransactionType.CREDIT,
+      provenance: 'SANDBOX_SIMULATION',
+      status: EvidenceStatus.UNMATCHED,
+      rawPayloadHash: 'queued-correct-android',
+      deduplicationHash: 'queued-correct-android'
+    });
+    await Promise.all([
+      matcher.matchEvidenceToPayment(merchantAId, queued._id),
+      matcher.matchEvidenceToPayment(merchantAId, conflict._id),
+      matcher.matchEvidenceToPayment(merchantAId, conflict._id)
+    ]);
+    assert.equal((await service.getPayment(merchantAId, payment.id, 'SANDBOX')).payment.status, PaymentStatus.REVIEW_REQUIRED);
+    assert.equal((await service.getPayment(merchantBId, otherTenant.id, 'SANDBOX')).payment.status, PaymentStatus.PARTIAL_SUCCESS);
+    assert.equal((await service.getPayment(merchantAId, otherEnv.id, 'PRODUCTION')).payment.status, PaymentStatus.PENDING);
+    const cases = await ReconciliationCaseModel.find({ ...scope, paymentRequestId: payment.id, caseType: 'AMOUNT_MISMATCH' }).lean();
+    assert.equal(cases.length, 1);
+    assert.equal(cases[0]?.receivedAmountPaise, payment.amountPaise + 100);
+    const outbox = { environment: 'SANDBOX', aggregateId: payment.id };
+    const events = await OutboxEventModel.find(outbox).sort({ createdAt: 1 }).lean();
+    assert.deepEqual(events.map(event => [event.eventType, event.payload.status]), [
+      [WebhookEventType.PAYMENT_PARTIAL_SUCCESS, PaymentStatus.PARTIAL_SUCCESS],
+      [WebhookEventType.PAYMENT_REVIEW_REQUIRED, PaymentStatus.REVIEW_REQUIRED]
+    ]);
+    await new BackgroundJobService().publishPendingOutboxEvents();
+    assert.equal(await WebhookEventModel.countDocuments({
+      merchantId: merchantAId, environment: 'SANDBOX', 'payload.paymentRequestId': payment.id,
+      eventType: WebhookEventType.PAYMENT_REVIEW_REQUIRED, 'payload.status': PaymentStatus.REVIEW_REQUIRED
+    }), 1);
+    assert.equal(await WebhookEventModel.countDocuments({ 'payload.paymentRequestId': payment.id, eventType: WebhookEventType.PAYMENT_SUCCESS }), 0);
+  });
+
+  it('commits a single review transition when MongoDB matchers handle conflicting evidence concurrently', async (t) => {
+    if (!mongodPath) return t.skip('mongod executable not available');
+    const service = new PaymentService(new MongoPaymentRepository());
+    const ingester = new EvidenceIngestionService(new MongoEvidenceIngestionRepository());
+    const matcher = new EvidenceMatchingService(new MongoMatchingRepository());
+    const simulator = new SandboxSimulationService(ingester, matcher);
+    const { payment } = await service.createPayment(merchantAId, { orderId: 'CONCURRENT-AMOUNT-CONFLICT', amountPaise: 48192 }, 'SANDBOX');
+    const seed = await simulator.simulate(merchantAId, { paymentId: payment.id, scenario: 'EMAIL_ONLY' });
+    assert.ok(seed.simulatedUtr);
+    const conflictingIds: string[] = [];
+    for (const difference of [100, 200]) {
+      const evidence = await ingester.ingestEvidence({
+        merchantId: merchantAId,
+        provider: EvidenceProvider.ANDROID_COMPANION,
+        providerMessageId: `concurrent-conflict-${difference}`,
+        senderOrPackage: 'com.nexvrapay.sandbox',
+        rawText: `Sandbox credit with conflicting amount ${difference}`,
+        amountPaise: payment.amountPaise + difference,
+        utr: seed.simulatedUtr,
+        transactionType: TransactionType.CREDIT
+      }, { trustedProvenance: 'SANDBOX_SIMULATION' });
+      assert.equal(evidence.evidenceStatus, EvidenceStatus.REVIEW_REQUIRED);
+      assert.ok(evidence.evidenceId);
+      conflictingIds.push(evidence.evidenceId);
+    }
+    await Promise.all(conflictingIds.map(id => matcher.matchEvidenceToPayment(merchantAId, id)));
+    assert.equal((await service.getPayment(merchantAId, payment.id, 'SANDBOX')).payment.status, PaymentStatus.REVIEW_REQUIRED);
+    assert.equal(await ReconciliationCaseModel.countDocuments({ merchantId: merchantAId, environment: 'SANDBOX', paymentRequestId: payment.id, caseType: 'AMOUNT_MISMATCH' }), 1);
+    assert.equal(await OutboxEventModel.countDocuments({ environment: 'SANDBOX', aggregateId: payment.id, eventType: WebhookEventType.PAYMENT_REVIEW_REQUIRED }), 1);
   });
 
   it('enforces partial unique idempotencyKey index, allows multiple payments without key, and isolates SANDBOX vs PRODUCTION', async (t) => {
@@ -291,6 +500,13 @@ describe('Phase 2 — Real MongoDB Database & Index Isolation Integration Suite'
       scenario: 'DUAL_SOURCE_SUCCESS'
     });
     assert.equal(dualRes.currentStatus, PaymentStatus.SUCCESS);
+
+    const androidPay = await svc.createPayment(merchantAId, { amountPaise: 86500, orderId: 'ANDROID_REAL' }, 'SANDBOX');
+    const androidOnly = await simulator.simulate(merchantAId, {
+      paymentId: androidPay.payment.id,
+      scenario: 'ANDROID_ONLY'
+    });
+    assert.equal(androidOnly.currentStatus, PaymentStatus.PARTIAL_SUCCESS);
 
     // Unknown provenance evidence in PRODUCTION is blocked (REVIEW_REQUIRED)
     const unknownEv = await ingester.ingestEvidence({

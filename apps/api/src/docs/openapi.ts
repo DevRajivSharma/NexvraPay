@@ -145,24 +145,37 @@ export const openApiSpec = {
       },
       PaymentResponse: {
         type: 'object',
+        required: ['id', 'merchantId', 'environment', 'orderId', 'amountPaise', 'amountRupees', 'currency', 'merchantVpa', 'merchantName', 'status', 'upiUri', 'qrDataUrl', 'checkoutReference', 'expiresAt', 'createdAt', 'updatedAt'],
         properties: {
           id: { type: 'string' },
+          merchantId: { type: 'string' },
+          environment: { type: 'string', enum: ['SANDBOX', 'PRODUCTION'] },
           orderId: { type: 'string' },
           amountPaise: { type: 'integer' },
           amountRupees: { type: 'number' },
           currency: { type: 'string', example: 'INR' },
+          description: { type: 'string' },
+          merchantVpa: { type: 'string' },
+          merchantName: { type: 'string' },
+          bankAccountId: { type: 'string', nullable: true },
+          bankName: { type: 'string', nullable: true },
+          accountSuffix: { type: 'string', nullable: true },
+          idempotencyKey: { type: 'string' },
           status: { $ref: '#/components/schemas/PaymentStatus' },
+          reviewReason: { type: 'string' },
           upiUri: { type: 'string', example: 'upi://pay?pa=merchant@yespop&pn=Merchant&am=500.00&tr=INV-001&cu=INR' },
           qrDataUrl: { type: 'string', example: 'data:image/png;base64,...' },
           checkoutReference: { type: 'string', example: 'chk_9f81a7b82c1e4d2a' },
-          checkoutUrl: { type: 'string', example: 'http://localhost:3002/?ref=chk_9f81a7b82c1e4d2a' },
           expiresAt: { type: 'string', format: 'date-time' },
           createdAt: { type: 'string', format: 'date-time' },
+          updatedAt: { type: 'string', format: 'date-time' },
           evidenceSummary: {
             type: 'object',
             properties: {
               hasEmailEvidence: { type: 'boolean' },
               hasAndroidEvidence: { type: 'boolean' },
+              emailEvidenceId: { type: 'string' },
+              androidEvidenceId: { type: 'string' },
               utr: { type: 'string', example: '532412984712' },
               matchedAmountPaise: { type: 'integer' },
               verifiedAt: { type: 'string', format: 'date-time' }
@@ -311,7 +324,7 @@ export const openApiSpec = {
               }
             }
           },
-          '400': { description: 'Validation error (e.g. amount < 100 paise)', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } },
+          '400': { description: 'VALIDATION_ERROR for an invalid request (e.g. amountPaise is not a positive integer)', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } },
           '401': { description: 'Invalid or missing API key/secret', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } },
           '403': { description: 'Missing `payments:write` scope', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
         }
@@ -319,10 +332,9 @@ export const openApiSpec = {
       get: {
         tags: ['Payments'],
         summary: 'List payment requests',
-        description: 'Returns paginated payment requests for the authenticated merchant with optional status and order ID filters.',
+        description: 'Returns payment DTOs for the authenticated merchant and environment. The items and payments arrays describe the same page.',
         parameters: [
           { name: 'status', in: 'query', schema: { $ref: '#/components/schemas/PaymentStatus' } },
-          { name: 'orderId', in: 'query', schema: { type: 'string' } },
           { name: 'limit', in: 'query', schema: { type: 'integer', default: 50, maximum: 100 } },
           { name: 'skip', in: 'query', schema: { type: 'integer', default: 0 } }
         ],
@@ -338,9 +350,13 @@ export const openApiSpec = {
                       properties: {
                         data: {
                           type: 'object',
+                          required: ['items', 'payments', 'total', 'limit', 'skip'],
                           properties: {
+                            items: { type: 'array', items: { $ref: '#/components/schemas/PaymentResponse' } },
                             payments: { type: 'array', items: { $ref: '#/components/schemas/PaymentResponse' } },
-                            total: { type: 'integer' }
+                            total: { type: 'integer' },
+                            limit: { type: 'integer' },
+                            skip: { type: 'integer' }
                           }
                         }
                       }

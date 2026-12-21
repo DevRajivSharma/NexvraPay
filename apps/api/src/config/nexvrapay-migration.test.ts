@@ -76,12 +76,11 @@ describe('NexvraPay Rebranding & Domain Migration Verification', () => {
     }
   });
 
-  test('9. All dashboard/checkout/docs apps define Vercel SPA rewrites excluding API and static assets', () => {
+  test('9. Merchant, admin, and developer apps define Vercel SPA rewrites excluding API and static assets', () => {
     const rootDir = process.cwd();
     const spaApps = [
       'apps/merchant-dashboard/vercel.json',
       'apps/admin-dashboard/vercel.json',
-      'apps/hosted-checkout/vercel.json',
       'apps/developer-portal/vercel.json',
     ];
 
@@ -95,6 +94,42 @@ describe('NexvraPay Rebranding & Domain Migration Verification', () => {
       assert.ok(rewrite.source.includes('assets/'), `${rel} must exclude /assets/`);
       assert.ok(rewrite.source.includes('favicon\\.ico'), `${rel} must exclude favicon.ico`);
       assert.ok(rewrite.source.includes('site\\.webmanifest'), `${rel} must exclude site.webmanifest`);
+    }
+  });
+
+  test('hosted checkout rewrites clean payment and payment-link deep URLs to the SPA root', () => {
+    const configPath = path.resolve(process.cwd(), 'apps/hosted-checkout/vercel.json');
+    const checkoutConfig = JSON.parse(fs.readFileSync(configPath, 'utf8')) as {
+      cleanUrls: boolean;
+      rewrites: { source: string; destination: string }[];
+    };
+    assert.equal(checkoutConfig.cleanUrls, true);
+    const rewrite = checkoutConfig.rewrites.find(({ destination }) => destination === '/');
+    assert.ok(rewrite, 'Checkout SPA rewrite must target / when cleanUrls is enabled');
+    const matchesRewrite = new RegExp(`^${rewrite.source}$`);
+
+    for (const route of [
+      '/checkout/chk_invalid-test',
+      '/chk_invalid-test',
+      '/checkout/plink_invalid-test',
+      '/plink_invalid-test'
+    ]) {
+      assert.ok(matchesRewrite.test(route), `${route} must load the checkout SPA`);
+    }
+
+    for (const route of [
+      '/api/v1/health',
+      '/v1/health',
+      '/assets/index.js',
+      '/favicon.ico',
+      '/favicon-32x32.png',
+      '/apple-touch-icon.png',
+      '/icon-192x192.png',
+      '/site.webmanifest',
+      '/robots.txt',
+      '/sitemap.xml'
+    ]) {
+      assert.equal(matchesRewrite.test(route), false, `${route} must bypass the checkout SPA`);
     }
   });
 

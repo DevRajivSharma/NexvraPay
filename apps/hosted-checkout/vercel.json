@@ -4,7 +4,7 @@
   "rewrites": [
     {
       "source": "/((?!api/|v1/|assets/|favicon\\.ico|favicon-|apple-touch-icon|icon-|site\\.webmanifest|robots\\.txt|sitemap\\.xml).*)",
-      "destination": "/index.html"
+      "destination": "/"
     }
   ],
   "headers": [

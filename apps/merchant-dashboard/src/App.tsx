@@ -9,6 +9,11 @@ import {
 } from '@nexvrapay/api-contracts';
 import { HistoricalTransactionsView } from './components/HistoricalTransactionsView';
 import { OnboardingAndLiveActivationView } from './components/OnboardingAndLiveActivationView';
+import {
+  EmailActionLinkScreen,
+  EmailActionLinkState,
+  captureAndStripEmailActionToken
+} from './components/EmailActionLinkScreen';
 
 const API_BASE = APP_URLS.api;
 
@@ -428,6 +433,11 @@ function MerchantDashboardApp() {
   // Onboarding status (Phase 4B)
   const [onboardingStatus, setOnboardingStatus] = useState<MerchantOnboardingStatusDto | null>(null);
   const [resendingEmailVerification, setResendingEmailVerification] = useState(false);
+
+  // One-time email action link token (?verifyEmailToken= / ?resetPasswordToken=) held in memory only
+  const [emailActionLink, setEmailActionLink] = useState<EmailActionLinkState | null>(() =>
+    captureAndStripEmailActionToken()
+  );
 
   // Payment Links states (Phase 3A)
   const [paymentLinks, setPaymentLinks] = useState<PaymentLinkItem[]>([]);
@@ -2285,6 +2295,30 @@ function MerchantDashboardApp() {
     setCopiedText(label);
     setTimeout(() => setCopiedText(null), 2000);
   };
+
+  // ---------------- EMAIL VERIFICATION / PASSWORD RESET LINK ----------------
+  if (emailActionLink) {
+    return (
+      <EmailActionLinkScreen
+        apiBase={API_BASE}
+        action={emailActionLink}
+        isAuthenticated={Boolean(accessToken)}
+        onVerificationSuccess={() => {
+          if (accessToken) {
+            fetchProfile();
+            fetchOnboardingStatus();
+          }
+        }}
+        onPasswordResetSuccess={() => {
+          setAccessToken('');
+          setUser(null);
+          setProfile(null);
+          setOnboardingStatus(null);
+        }}
+        onDismiss={() => setEmailActionLink(null)}
+      />
+    );
+  }
 
   // ---------------- INITIAL AUTH CHECK LOADING ----------------
   if (isCheckingAuth) {

@@ -13,7 +13,6 @@
     "@nexvrapay/api-contracts": "*",
     "@nexvrapay/shared-types": "*",
     "@nexvrapay/ui": "*",
-    "mongodb": "7.9.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

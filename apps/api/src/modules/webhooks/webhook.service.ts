@@ -199,11 +199,17 @@ export class WebhookService {
           },
           // Custom lookup callback executes synchronously inside the socket connection process
           // Intercepts the EXACT resolved IP address before any TCP connection is established
-          lookup: (hostname, _lookupOpts, callback: any) => {
-            dns.lookup(hostname, { all: true }, (err, addresses) => {
-              if (err) return callback(err);
+          lookup: (hostname, lookupOptions = {}, callback) => {
+            const returnAll = lookupOptions.all === true;
+            const emptyResult = returnAll ? [] : '';
+            const family = lookupOptions.family === 'IPv4' ? 4
+              : lookupOptions.family === 'IPv6' ? 6 : lookupOptions.family;
+
+            // Inspect both families before selecting any address for the socket.
+            dns.lookup(hostname, { ...lookupOptions, family: 0, all: true }, (err, addresses) => {
+              if (err) return callback(err, emptyResult);
               if (!addresses || addresses.length === 0) {
-                return callback(new Error(`DNS_RESOLUTION_FAILED: Hostname ${hostname} could not be resolved`));
+                return callback(new Error(`DNS_RESOLUTION_FAILED: Hostname ${hostname} could not be resolved`), emptyResult);
               }
               for (const addr of addresses) {
                 const ip = addr.address;
@@ -211,16 +217,25 @@ export class WebhookService {
                 if (ip.startsWith('169.254.') || ip === '::ffff:169.254.169.254') {
                   const ssrfErr: any = new Error(`SSRF_BLOCKED: Hostname ${hostname} resolves to cloud metadata IP (${ip})`);
                   ssrfErr.isSsrf = true;
-                  return callback(ssrfErr);
+                  return callback(ssrfErr, emptyResult);
                 }
                 // Private/reserved IP check in production
                 if (isProduction && isPrivateOrReservedIp(ip)) {
                   const ssrfErr: any = new Error(`SSRF_BLOCKED: Hostname ${hostname} resolves to private/reserved IP (${ip})`);
                   ssrfErr.isSsrf = true;
-                  return callback(ssrfErr);
+                  return callback(ssrfErr, emptyResult);
                 }
               }
-              callback(null, addresses[0]!.address, addresses[0]!.family);
+
+              const matchingAddresses = family ? addresses.filter((address) => address.family === family) : addresses;
+              const first = matchingAddresses[0];
+              if (!first) {
+                return callback(new Error(`DNS_RESOLUTION_FAILED: Hostname ${hostname} has no IPv${family} address`), emptyResult);
+              }
+
+              // Node's network family auto-selection expects an address array in this mode.
+              if (returnAll) return callback(null, matchingAddresses);
+              callback(null, first.address, first.family);
             });
           },
           timeout: 10000
